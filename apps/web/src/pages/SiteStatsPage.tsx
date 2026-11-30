@@ -13,6 +13,7 @@ import {
   type TrafficSource,
 } from '@lookout/shared';
 import { Card, Stat } from '../components/Card.tsx';
+import { HighlightProvider, highlightProps, useHighlighter } from '../components/highlight.tsx';
 import { BarChart, LineChart, type ChartSeries } from '../components/Chart.tsx';
 import { HealthBadge, StateBadge } from '../components/ContainerBits.tsx';
 import { Link } from '../components/Link.tsx';
@@ -109,14 +110,15 @@ function TrafficCard({
 export function VisitorsCard({ stats }: { stats: SiteStats }) {
   const points = stats.traffic.points;
   const total = points.reduce((sum, p) => sum + p.visitors, 0);
+  const highlighter = useHighlighter();
   return (
     <TrafficCard
       title="Visitors"
       testId="site-visitors"
       stats={stats}
       chart={(starts) => (
-        <>
-          <p className="headline">
+        <HighlightProvider highlighter={highlighter}>
+          <p className="headline hl" {...highlightProps(highlighter, 'Visitors')}>
             <span className="headline__value" data-testid="site-visitors-latest">
               {count(points.at(-1)?.visitors ?? 0)}
             </span>
@@ -132,7 +134,7 @@ export function VisitorsCard({ stats }: { stats: SiteStats }) {
             format={count}
             testId="site-visitors-chart"
           />
-        </>
+        </HighlightProvider>
       )}
     />
   );
@@ -293,13 +295,14 @@ export function UptimeCard({ stats }: { stats: SiteStats }) {
   const checks = points.reduce((sum, p) => sum + p.checks, 0);
   const up = points.reduce((sum, p) => sum + p.up, 0);
   const starts = points.map((p) => p.start);
+  const highlighter = useHighlighter();
   return (
     <Card title="Uptime" testId="site-uptime">
       {checks === 0 ? (
         <Empty text={`No checks in ${RANGE_LABEL[stats.range].toLowerCase()} yet.`} />
       ) : (
-        <>
-          <p className="headline">
+        <HighlightProvider highlighter={highlighter}>
+          <p className="headline hl" {...highlightProps(highlighter, 'Uptime')}>
             <span className="headline__value" data-testid="site-uptime-percent">
               {formatPercent((up / checks) * 100)}
             </span>
@@ -328,7 +331,7 @@ export function UptimeCard({ stats }: { stats: SiteStats }) {
             summary="average"
             testId="site-latency-chart"
           />
-        </>
+        </HighlightProvider>
       )}
     </Card>
   );
@@ -369,8 +372,8 @@ export function TlsCard({ stats, now }: { stats: SiteStats; now: number }) {
 const SIZE_PARTS = [
   { key: 'volumesBytes', name: 'Volumes', tone: 'primary' },
   { key: 'imagesBytes', name: 'Images', tone: 'secondary' },
-  { key: 'writableBytes', name: 'Writable layers', tone: 'warn' },
-  { key: 'folderBytes', name: 'Folder', tone: 'ok' },
+  { key: 'writableBytes', name: 'Writable layers', tone: 'tertiary' },
+  { key: 'folderBytes', name: 'Folder', tone: 'quaternary' },
 ] as const;
 
 function sizeSubject(stats: SiteStats): string | null {
@@ -450,6 +453,7 @@ export function SizeCard({
   const latest = points.at(-1);
   const parts = SIZE_PARTS.filter((part) => points.some((p) => p[part.key] !== null));
   const subject = sizeSubject(stats);
+  const highlighter = useHighlighter();
   let body;
   if (source === 'none') {
     body = (
@@ -474,6 +478,7 @@ export function SizeCard({
               label={part.name}
               value={formatBytes(latest[part.key] ?? 0)}
               testId={`site-size-${part.key}`}
+              linked={highlightProps(highlighter, part.name)}
             />
           ))}
         </dl>
@@ -501,7 +506,7 @@ export function SizeCard({
           <bdi>{subject}</bdi>
         </p>
       )}
-      {body}
+      <HighlightProvider highlighter={highlighter}>{body}</HighlightProvider>
       {source !== 'none' && (
         <MeasureNow
           state={overview?.measure.state}

@@ -1,5 +1,7 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { login } from './server.ts';
+import { showWholePage } from './whole-page.ts';
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -74,4 +76,29 @@ test('the Memory card opens what is using the memory', async ({ page }) => {
   await expect(page).toHaveURL(/\/memory$/);
   await expect(page.getByTestId('memory-page-title')).toBeVisible();
   await expect(page.getByTestId('memory-part')).toHaveCount(5);
+});
+
+test('pointing at a pie slice highlights its folder, and dimmed text stays readable', async ({
+  page,
+}) => {
+  const card = page.getByTestId('folders-card');
+  await expect(card.getByTestId('folder').first()).toBeVisible({ timeout: 10_000 });
+  await card.getByTestId('pie-slice').first().hover();
+  await expect(card.getByTestId('folder').first()).toHaveAttribute('data-highlight', 'on');
+  await expect(card.getByTestId('folder').nth(1)).toHaveAttribute('data-highlight', 'off');
+  await showWholePage(page);
+  const results = await new AxeBuilder({ page })
+    .include('[data-testid="folders-card"]')
+    .withTags(['wcag2aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations.map((v) => `${v.id} ${JSON.stringify(v.nodes[0]?.target)}`)).toEqual(
+    [],
+  );
+  // A click pins it, so it stays when the pointer moves away.
+  await card
+    .getByTestId('folder')
+    .nth(1)
+    .click({ position: { x: 4, y: 40 } });
+  await page.mouse.move(0, 0);
+  await expect(card.getByTestId('folder').nth(1)).toHaveAttribute('data-highlight', 'on');
 });

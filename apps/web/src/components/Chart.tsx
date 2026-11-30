@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { StatsBucket } from '@lookout/shared';
+import { highlightProps, useHighlight, type Highlighter } from './highlight.tsx';
 
 /**
  * Charts for the Site Stats page and the Docker disk card: plain SVG, no library. Each has a
@@ -7,7 +8,12 @@ import type { StatsBucket } from '@lookout/shared';
  * visually-hidden summary, so a screen reader gets the figures the picture shows.
  */
 
-export type ChartTone = 'primary' | 'secondary' | 'ok' | 'warn' | 'critical' | 'muted';
+/**
+ * A series' colour. ok, warn and critical are for good, warning and failure only (such as
+ * 2xx, 4xx and 5xx); plain categories use primary, secondary, tertiary and quaternary.
+ */
+export type ChartTone =
+  'primary' | 'secondary' | 'tertiary' | 'quaternary' | 'ok' | 'warn' | 'critical' | 'muted';
 
 export interface ChartSeries {
   name: string;
@@ -167,11 +173,13 @@ function ChartFrame({
   max,
   children,
   kind,
+  highlighter,
 }: {
   props: ChartProps;
   max: number;
   children: ReactNode;
   kind: 'line' | 'bar';
+  highlighter: Highlighter;
 }) {
   const { series, starts, bucket, label, testId } = props;
   const format = props.format ?? plain;
@@ -183,7 +191,12 @@ function ChartFrame({
       {series.length > 1 && (
         <ul className="legend chart__legend" aria-hidden="true">
           {series.map((s) => (
-            <li key={s.name} className={`legend__item legend__item--${s.tone}`}>
+            <li
+              key={s.name}
+              className={`legend__item legend__item--${s.tone} hl`}
+              data-testid="chart-legend-item"
+              {...highlightProps(highlighter, s.name)}
+            >
               {s.name}
             </li>
           ))}
@@ -209,7 +222,6 @@ function ChartFrame({
             y2={HEIGHT}
             vectorEffect="non-scaling-stroke"
           />
-          {children}
           {/* One column per point to hover, with every series' value as its tooltip. */}
           {starts.map((start, i) => (
             <rect
@@ -230,6 +242,8 @@ function ChartFrame({
               </title>
             </rect>
           ))}
+          {/* Each series over the columns, so pointing at one highlights it. */}
+          {children}
         </svg>
       </div>
       {points > 0 && (
@@ -250,16 +264,26 @@ function ChartFrame({
 
 export function LineChart(props: ChartProps) {
   const max = props.max ?? chartMax(props.series);
+  const highlighter = useHighlight();
   return (
-    <ChartFrame props={props} max={max} kind="line">
-      {props.series.map((s) => (
-        <path
-          key={s.name}
-          className={`chart__line chart__line--${s.tone}`}
-          d={linePath(s.values, max)}
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
+    <ChartFrame props={props} max={max} kind="line" highlighter={highlighter}>
+      {props.series.map((s) => {
+        const d = linePath(s.values, max);
+        const linked = highlightProps(highlighter, s.name);
+        return (
+          <g key={s.name} className="chart__series" {...linked} data-testid="chart-series">
+            <path
+              className={`chart__line chart__line--${s.tone}`}
+              d={d}
+              vectorEffect="non-scaling-stroke"
+            />
+            {/* A wide, unseen stroke along the line, so it is easy to point at. */}
+            <path className="chart__line-hit" d={d} vectorEffect="non-scaling-stroke">
+              <title>{s.name}</title>
+            </path>
+          </g>
+        );
+      })}
     </ChartFrame>
   );
 }
@@ -267,18 +291,33 @@ export function LineChart(props: ChartProps) {
 export function BarChart(props: ChartProps & { stacked?: boolean }) {
   const stacked = props.stacked ?? false;
   const max = props.max ?? chartMax(props.series, stacked);
+  const highlighter = useHighlight();
+  const format = props.format ?? plain;
   return (
-    <ChartFrame props={props} max={max} kind="bar">
-      {barRects(props.series, stacked, max).map((rect) => (
-        <rect
-          key={`${rect.series}-${rect.point}`}
-          className={`chart__bar chart__bar--${props.series[rect.series]!.tone}`}
-          x={rect.x}
-          y={rect.y}
-          width={rect.width}
-          height={rect.height}
-        />
-      ))}
+    <ChartFrame props={props} max={max} kind="bar" highlighter={highlighter}>
+      {barRects(props.series, stacked, max).map((rect) => {
+        const series = props.series[rect.series]!;
+        const value = series.values[rect.point];
+        return (
+          <rect
+            key={`${rect.series}-${rect.point}`}
+            className={`chart__bar chart__bar--${series.tone}`}
+            x={rect.x}
+            y={rect.y}
+            width={rect.width}
+            height={rect.height}
+            data-testid="chart-bar"
+            data-series={series.name}
+            {...highlightProps(highlighter, series.name)}
+          >
+            <title>
+              {`${formatPointTime(props.starts[rect.point]!, props.bucket)}: ${series.name} ${
+                value == null ? 'no data' : format(value)
+              }`}
+            </title>
+          </rect>
+        );
+      })}
     </ChartFrame>
   );
 }

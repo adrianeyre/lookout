@@ -3,7 +3,14 @@ import { formatBytes, formatPercent } from '../format.ts';
 
 export function StateBadge({ container }: { container: ContainerSummary }) {
   return (
-    <span className={`state state--${container.state}`} data-testid="container-state">
+    <span
+      className={`state state--${container.state}${
+        container.state === 'exited' && container.exitCode !== null && container.exitCode !== 0
+          ? ' state--failed'
+          : ''
+      }`}
+      data-testid="container-state"
+    >
       {container.state}
     </span>
   );

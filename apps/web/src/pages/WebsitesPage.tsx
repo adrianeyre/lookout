@@ -30,6 +30,7 @@ import {
   type SiteFilters,
 } from '../sites.ts';
 import { PageGrid } from '../grid/PageGrid.tsx';
+import { HighlightProvider, highlightProps, useHighlighter } from '../components/highlight.tsx';
 
 const STATUS_WORD: Record<SiteStatus, string> = {
   pending: 'checking',
@@ -158,20 +159,23 @@ function SiteContainer({
 
 /** Today's visitors and the last 7 days', from the access logs (#11). */
 function SiteVisitors({ site, summary }: { site: HostedSite; summary: SiteSummary }) {
+  const highlighter = useHighlighter();
   return (
     <span className="site__visitors" data-testid="site-visitors">
-      <span>
+      <span className="hl" {...highlightProps(highlighter, 'Visitors')}>
         <strong data-testid="site-visitors-today">
           {summary.todayVisitors.toLocaleString('en-GB')}
         </strong>{' '}
         <span className="muted">{summary.todayVisitors === 1 ? 'visitor' : 'visitors'} today</span>
       </span>
-      <Sparkline
-        series={[{ values: summary.last7Days, tone: 'secondary' }]}
-        capacity={7}
-        label={`Visitors per day over the last 7 days for ${site.url}: ${summary.last7Days.join(', ')}`}
-        testId="site-visitors-sparkline"
-      />
+      <HighlightProvider highlighter={highlighter}>
+        <Sparkline
+          series={[{ name: 'Visitors', values: summary.last7Days, tone: 'secondary' }]}
+          capacity={7}
+          label={`Visitors per day over the last 7 days for ${site.url}: ${summary.last7Days.join(', ')}`}
+          testId="site-visitors-sparkline"
+        />
+      </HighlightProvider>
     </span>
   );
 }
@@ -194,65 +198,78 @@ export function SiteRow({
   const flagged = isSiteFlagged(site, now, tls);
   const last = site.last;
   const minutes = Math.round((historyCapacity * checkIntervalMs) / 60_000);
+  const highlighter = useHighlighter();
   return (
-    <li
-      className={`row site${flagged ? ' row--flagged' : ''}`}
-      data-testid="site-row"
-      data-url={site.url}
-      data-status={site.status}
-      data-flagged={flagged}
-    >
-      <div className="row__main">
-        <a
-          className="row__name site__url"
-          href={site.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-testid="site-url"
-        >
-          {site.url}
-        </a>
-        <SiteContainer site={site} containers={containers} />
-      </div>
-      <div className="row__status">
-        <SiteStatusBadge status={site.status} />
-        <span className="muted site__result" data-testid="site-result">
-          {siteResultText(site)}
-        </span>
-        {last?.responseMs != null && (
-          <span className="muted" data-testid="site-time">
-            {last.responseMs} ms
-          </span>
-        )}
-        <span className="muted" data-testid="site-since">
-          {siteSinceText(site, now)}
-        </span>
-        <SiteFlagBadge site={site} now={now} tls={tls} />
-      </div>
-      <div className="row__stats">
-        <TlsBadge site={site} now={now} tls={tls} />
-        {summary && <SiteVisitors site={site} summary={summary} />}
-      </div>
-      <div className="site__trend">
-        <Sparkline
-          series={[{ values: site.history.map((p) => p.responseMs), tone: 'primary' }]}
-          capacity={historyCapacity}
-          label={`Response time over the last ${minutes} minutes`}
-          testId="site-sparkline"
-        />
-        <span className="site__actions">
-          <CheckNow site={site} />
-          <Link
-            href={sitePath(site.id)}
-            className="button button--quiet button--small"
-            testId="site-stats-link"
+    <HighlightProvider highlighter={highlighter}>
+      <li
+        className={`row site${flagged ? ' row--flagged' : ''}`}
+        data-testid="site-row"
+        data-url={site.url}
+        data-status={site.status}
+        data-flagged={flagged}
+      >
+        <div className="row__main">
+          <a
+            className="row__name site__url"
+            href={site.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="site-url"
           >
-            Stats
-            <span className="visually-hidden">: {site.url}</span>
-          </Link>
-        </span>
-      </div>
-    </li>
+            {site.url}
+          </a>
+          <SiteContainer site={site} containers={containers} />
+        </div>
+        <div className="row__status">
+          <SiteStatusBadge status={site.status} />
+          <span className="muted site__result" data-testid="site-result">
+            {siteResultText(site)}
+          </span>
+          {last?.responseMs != null && (
+            <span
+              className="muted hl"
+              data-testid="site-time"
+              {...highlightProps(highlighter, 'Response time')}
+            >
+              {last.responseMs} ms
+            </span>
+          )}
+          <span className="muted" data-testid="site-since">
+            {siteSinceText(site, now)}
+          </span>
+          <SiteFlagBadge site={site} now={now} tls={tls} />
+        </div>
+        <div className="row__stats">
+          <TlsBadge site={site} now={now} tls={tls} />
+          {summary && <SiteVisitors site={site} summary={summary} />}
+        </div>
+        <div className="site__trend">
+          <Sparkline
+            series={[
+              {
+                name: 'Response time',
+                values: site.history.map((p) => p.responseMs),
+                tone: 'primary',
+              },
+            ]}
+            capacity={historyCapacity}
+            label={`Response time over the last ${minutes} minutes`}
+            testId="site-sparkline"
+          />
+          <span className="site__actions">
+            <CheckNow site={site} />
+            <Link
+              href={sitePath(site.id)}
+              className="button button--quiet button--small"
+              testId="site-stats-link"
+            >
+              Stats
+              <span className="visually-hidden">: {site.url}</span>
+            </Link>
+          </span>
+        </div>
+      </li>
+    </HighlightProvider>
   );
 }
 

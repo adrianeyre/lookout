@@ -125,7 +125,7 @@ describe('thresholds', () => {
     usagePercent,
   });
 
-  it('labels each disk amber or red, in words as well as colour', () => {
+  it('labels each disk green, amber or red, in words as well as colour', () => {
     render(<DiskCard disks={[disk(79), disk(80), disk(89), disk(90)]} />);
     expect(screen.getAllByRole('meter').map((m) => m.dataset.level)).toEqual([
       'ok',
@@ -134,6 +134,7 @@ describe('thresholds', () => {
       'critical',
     ]);
     expect(screen.getAllByTestId('disk-level').map((el) => el.textContent)).toEqual([
+      '●OK',
       '▲Warning',
       '▲Warning',
       '■Critical',
