@@ -212,19 +212,20 @@ const rows = async (page: Page, id: string) =>
   Number(/span (\d+)/.exec((await cell(page, id)).row)![1]);
 
 test('a Widget made much taller can be made smaller again', async ({ page }) => {
-  const start = await rows(page, 'host.cpu');
-  await dragCorner(page, 'host.cpu', { x: 0, y: 600 });
-  const tall = await rows(page, 'host.cpu');
+  // Memory has Largest folders right under it, so it is drawn at the height it is given.
+  const start = await rows(page, 'host.memory');
+  await dragCorner(page, 'host.memory', { x: 0, y: 600 });
+  const tall = await rows(page, 'host.memory');
   expect(tall).toBeGreaterThan(start + 10);
 
-  await dragCorner(page, 'host.cpu', { x: 0, y: -500 });
-  const smaller = await rows(page, 'host.cpu');
+  await dragCorner(page, 'host.memory', { x: 0, y: -500 });
+  const smaller = await rows(page, 'host.memory');
   expect(smaller).toBeLessThan(tall - 8);
 
   // Even shorter than its content, which then scrolls inside it.
-  await dragCorner(page, 'host.cpu', { x: 0, y: -400 });
-  expect(await rows(page, 'host.cpu')).toBeLessThan(start);
-  const scrolls = await widget(page, 'host.cpu')
+  await dragCorner(page, 'host.memory', { x: 0, y: -400 });
+  expect(await rows(page, 'host.memory')).toBeLessThan(start);
+  const scrolls = await widget(page, 'host.memory')
     .locator('.widget__body')
     .evaluate((el) => el.scrollHeight > el.clientHeight);
   expect(scrolls).toBe(true);

@@ -2656,6 +2656,15 @@ code {
   vertical-align: baseline;
 }
 
+/* Folder links in lists are tap targets of at least 24px (WCAG 2.2 target size). */
+.disks__mount a,
+.subfolders a,
+.crumbs a {
+  display: inline-block;
+  min-block-size: 24px;
+  line-height: 24px;
+}
+
 /* The Disc folders and Memory pages */
 .folders-page__head {
   margin-block-end: var(--space-4);
