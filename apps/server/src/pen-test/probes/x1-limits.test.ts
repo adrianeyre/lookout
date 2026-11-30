@@ -384,6 +384,9 @@ describe('X1 H9: streams per session', () => {
     const cookies = [probeCookie()];
     for (let i = 0; i < 4; i++) cookies.push(await probe!.signIn());
     const opened: number[] = [];
+    // Held until the end: an unread Response that is garbage-collected has its body
+    // cancelled by fetch, which closes the stream and frees its place early.
+    const held: Response[] = [];
     for (const cookie of cookies) {
       const responses = await Promise.all(
         Array.from({ length: 8 }, () => {
@@ -395,10 +398,12 @@ describe('X1 H9: streams per session', () => {
           });
         }),
       );
+      held.push(...responses);
       opened.push(responses.filter((r) => r.status === 200).length);
     }
     expect(opened).toEqual([8, 8, 8, 8, 0]);
     expect((await get('/api/stream')).status).toBe(429);
+    expect(held).toHaveLength(40);
   });
 
   it('refuses a session more than 8 open streams', async () => {
