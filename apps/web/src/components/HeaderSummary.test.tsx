@@ -79,8 +79,8 @@ describe('HeaderSummaryView', () => {
     expect(screen.getByTestId('summary-cpu').dataset.level).toBe('ok');
     expect(screen.getByTestId('summary-mem').dataset.level).toBe('warn');
     expect(screen.getByTestId('summary-mem').textContent).toContain('(warning)');
-    // Disk is the fullest filesystem.
-    expect(screen.getByTestId('summary-disk').textContent).toMatch(/^Disk 93\.0%/);
+    // Disc is the fullest filesystem.
+    expect(screen.getByTestId('summary-disk').textContent).toMatch(/^Disc 93\.0%/);
     expect(screen.getByTestId('summary-disk').dataset.level).toBe('critical');
   });
 

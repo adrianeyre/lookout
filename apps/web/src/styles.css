@@ -2814,8 +2814,14 @@ code {
   background: var(--color-meter-track);
 }
 
-.memory-parts th {
+.rates.memory-parts th:first-child {
+  font-family: var(--font-sans);
   font-weight: 600;
+}
+
+.rates.memory-parts td {
+  padding-inline-start: var(--space-3);
+  white-space: nowrap;
 }
 
 .memory-parts__about {

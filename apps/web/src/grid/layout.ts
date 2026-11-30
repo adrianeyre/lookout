@@ -269,7 +269,7 @@ export const PAGE_WIDGETS: Readonly<Record<GridPage, readonly WidgetSpec[]>> = {
     },
     {
       id: 'site.size',
-      title: 'Disk and Docker space',
+      title: 'Disc and Docker space',
       initial: { x: 0, y: 68, w: 8, h: 22 },
       min: MIN,
       grows: 60,
