@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FOLDER_SCAN_PATH, type FolderScan } from '@lookout/shared';
@@ -121,5 +121,16 @@ describe('FoldersCard', () => {
     expect(sliceClass(4, 10)).toBe('5');
     expect(sliceClass(5, 10)).toBe('other');
     expect(sliceClass(5, 6)).toBe('6');
+  });
+
+  it('pointing at a pie slice highlights its folder in the list, and the other way round', () => {
+    render(<FoldersCard scan={done} now={NOW} />);
+    const slices = screen.getAllByTestId('pie-slice');
+    fireEvent.pointerEnter(slices[1]!, { pointerType: 'mouse' });
+    const rows = screen.getAllByTestId('folder');
+    expect(rows.map((r) => r.dataset.highlight)).toEqual(['off', 'on']);
+    fireEvent.pointerLeave(slices[1]!, { pointerType: 'mouse' });
+    fireEvent.click(rows[0]!);
+    expect(slices.map((s) => s.dataset.highlight)).toEqual(['on', 'off']);
   });
 });

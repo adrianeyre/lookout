@@ -129,8 +129,10 @@ describe('LineChart and BarChart', () => {
       'Visitors per day. Visitors: total 8, highest 5, latest 5.',
     );
     // A tooltip per point, saying when a point has no data.
+    // One per point, then the line's own (its name, on the wide stroke that points at it).
     const titles = [...chart.querySelectorAll('title')].map((t) => t.textContent);
-    expect(titles).toHaveLength(4);
+    expect(titles).toHaveLength(5);
+    expect(titles[4]).toBe('Visitors');
     expect(titles[2]).toBe('22 Nov: Visitors no data');
     // One series: no legend.
     expect(chart.querySelector('.chart__legend')).toBeNull();

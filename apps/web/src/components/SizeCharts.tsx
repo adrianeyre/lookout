@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { highlightProps, useHighlight, type Highlighter } from './highlight.tsx';
 
 export interface SizeBar {
   /** What it is, such as "Server disc". */
@@ -17,12 +18,17 @@ export interface SizeBar {
  */
 export function SizeBars({ bars, testId }: { bars: readonly SizeBar[]; testId?: string }) {
   const max = Math.max(1, ...bars.map((b) => b.value));
+  const highlighter = useHighlight();
   return (
     <ul className="size-bars" data-testid={testId}>
       {bars.map((bar) => {
         const percent = Math.min(100, (bar.value / max) * 100);
         return (
-          <li key={bar.name} className={`size-bars__row size-bars__row--${bar.tone}`}>
+          <li
+            key={bar.name}
+            className={`size-bars__row size-bars__row--${bar.tone} hl`}
+            {...highlightProps(highlighter, `bar:${bar.name}`)}
+          >
             <span className="size-bars__label">{bar.label}</span>
             <span
               className="size-bars__track"
@@ -74,10 +80,13 @@ export function PieChart({
   slices,
   label,
   testId,
+  highlighter,
 }: {
   slices: readonly (PieSlice & { other?: boolean })[];
   label: string;
   testId?: string;
+  /** Links each slice to the text with the same key (its folder in the list). */
+  highlighter?: Highlighter;
 }) {
   const total = slices.reduce((sum, s) => sum + Math.max(0, s.value), 0);
   if (total <= 0) return null;
@@ -93,6 +102,8 @@ export function PieChart({
           d={slicePath(index === 0 ? 0 : ends[index - 1]!, ends[index]!)}
           className={`pie__slice ${slice.other ? 'pie__slice--other' : `pie__slice--${index + 1}`}`}
           data-testid="pie-slice"
+          data-key={slice.key}
+          {...(highlighter ? highlightProps(highlighter, slice.key) : {})}
         />
       ))}
     </svg>

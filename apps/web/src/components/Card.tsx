@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { ThresholdLevel } from '@lookout/shared';
+import type { HighlightProps } from './highlight.tsx';
 
 /** Set inside a Widget, whose bar already shows the title as the heading. */
 export const InWidget = createContext(false);
@@ -52,11 +53,14 @@ export function Card({
   );
 }
 
-/** A horizontal usage bar, amber or red past the thresholds (FR-12). */
+/**
+ * A horizontal usage bar: green below the thresholds, amber and red past them (FR-12). With
+ * no level (a share, such as a folder's of its disc) it is neutral, so it never says "good".
+ */
 export function Meter({
   percent,
   label,
-  level = 'ok',
+  level,
 }: {
   percent: number | null;
   label: string;
@@ -65,7 +69,7 @@ export function Meter({
   const value = percent ?? 0;
   return (
     <div
-      className={`meter meter--${level}`}
+      className={`meter meter--${level ?? 'neutral'}`}
       role="meter"
       aria-label={label}
       aria-valuemin={0}
@@ -78,17 +82,17 @@ export function Meter({
   );
 }
 
-const LEVEL_TEXT: Record<Exclude<ThresholdLevel, 'ok'>, { icon: string; text: string }> = {
+const LEVEL_TEXT: Record<ThresholdLevel, { icon: string; text: string }> = {
+  ok: { icon: '●', text: 'OK' },
   warn: { icon: '▲', text: 'Warning' },
   critical: { icon: '■', text: 'Critical' },
 };
 
 /**
- * Says a threshold has been crossed in words and a shape as well as colour, so it does not
- * rely on colour alone. Nothing is shown below the warning threshold.
+ * Says how a figure stands against the thresholds, green OK, amber Warning or red Critical,
+ * in words and a shape as well as colour, so it does not rely on colour alone.
  */
 export function LevelBadge({ level, testId }: { level: ThresholdLevel; testId?: string }) {
-  if (level === 'ok') return null;
   const { icon, text } = LEVEL_TEXT[level];
   return (
     <span className={`level level--${level}`} data-testid={testId} data-level={level}>
@@ -104,13 +108,16 @@ export function Stat({
   label,
   value,
   testId,
+  linked,
 }: {
   label: string;
   value: ReactNode;
   testId?: string;
+  /** Links it to the chart line it stands for (highlightProps). */
+  linked?: HighlightProps;
 }) {
   return (
-    <div className="stat">
+    <div className={linked ? 'stat hl' : 'stat'} {...linked}>
       <dt>{label}</dt>
       <dd data-testid={testId}>{value}</dd>
     </div>

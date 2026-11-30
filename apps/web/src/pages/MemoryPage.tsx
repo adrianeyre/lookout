@@ -2,6 +2,7 @@ import { MEMORY_DETAIL_PATH, type MemoryDetail } from '@lookout/shared';
 import { Card } from '../components/Card.tsx';
 import { Link } from '../components/Link.tsx';
 import { SizeBars } from '../components/SizeCharts.tsx';
+import { HighlightProvider, highlightProps, useHighlighter } from '../components/highlight.tsx';
 import { formatBytes, formatPercent } from '../format.ts';
 import { PATHS } from '../router.ts';
 import { usePolledJson } from '../stats.ts';
@@ -17,6 +18,7 @@ const percentOf = (part: number, whole: number) => (whole > 0 ? (part / whole) *
  */
 export function MemoryPage() {
   const detail = usePolledJson<MemoryDetail>(MEMORY_DETAIL_PATH, () => MEMORY_POLL_MS);
+  const highlighter = useHighlighter();
   const head = (
     <div className="folders-page__head">
       <p className="back">
@@ -49,45 +51,56 @@ export function MemoryPage() {
   return (
     <>
       {head}
-      <Card title="Memory use" testId="memory-parts">
-        <p className="headline">
-          <span className="headline__value" data-testid="memory-page-used">
-            {formatBytes(value.usedBytes)}
-          </span>
-          <span className="headline__label">
-            in use of {formatBytes(value.totalBytes)} (
-            {formatPercent(percentOf(value.usedBytes, value.totalBytes))})
-          </span>
-        </p>
-        <div
-          className="stack-bar"
-          role="img"
-          aria-label={value.parts.map((p) => `${p.name} ${formatBytes(p.bytes)}`).join(', ')}
-        >
-          {value.parts.map((part) => (
-            <span
-              key={part.key}
-              className={`stack-bar__part stack-bar__part--${part.key}`}
-              style={{ inlineSize: `${percentOf(part.bytes, value.totalBytes)}%` }}
-            />
-          ))}
-        </div>
-        <table className="rates memory-parts">
-          <tbody>
+      <HighlightProvider highlighter={highlighter}>
+        <Card title="Memory use" testId="memory-parts">
+          <p className="headline">
+            <span className="headline__value" data-testid="memory-page-used">
+              {formatBytes(value.usedBytes)}
+            </span>
+            <span className="headline__label">
+              in use of {formatBytes(value.totalBytes)} (
+              {formatPercent(percentOf(value.usedBytes, value.totalBytes))})
+            </span>
+          </p>
+          <div
+            className="stack-bar"
+            role="img"
+            aria-label={value.parts.map((p) => `${p.name} ${formatBytes(p.bytes)}`).join(', ')}
+          >
             {value.parts.map((part) => (
-              <tr key={part.key} data-testid="memory-part" data-part={part.key}>
-                <th scope="row">
-                  <span className={`swatch stack-bar__part--${part.key}`} aria-hidden="true" />
-                  {part.name}
-                  <span className="memory-parts__about muted">{part.description}</span>
-                </th>
-                <td>{formatBytes(part.bytes)}</td>
-                <td>{formatPercent(percentOf(part.bytes, value.totalBytes))}</td>
-              </tr>
+              <span
+                key={part.key}
+                data-testid="memory-part-bar"
+                title={`${part.name}: ${formatBytes(part.bytes)}`}
+                {...highlightProps(highlighter, part.key)}
+                className={`stack-bar__part stack-bar__part--${part.key}`}
+                style={{ inlineSize: `${percentOf(part.bytes, value.totalBytes)}%` }}
+              />
             ))}
-          </tbody>
-        </table>
-      </Card>
+          </div>
+          <table className="rates memory-parts">
+            <tbody>
+              {value.parts.map((part) => (
+                <tr
+                  key={part.key}
+                  data-testid="memory-part"
+                  data-part={part.key}
+                  className="hl"
+                  {...highlightProps(highlighter, part.key)}
+                >
+                  <th scope="row">
+                    <span className={`swatch stack-bar__part--${part.key}`} aria-hidden="true" />
+                    {part.name}
+                    <span className="memory-parts__about muted">{part.description}</span>
+                  </th>
+                  <td>{formatBytes(part.bytes)}</td>
+                  <td>{formatPercent(percentOf(part.bytes, value.totalBytes))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      </HighlightProvider>
 
       <Card title="Programs using the most memory" testId="memory-processes">
         {value.processes.length === 0 ? (

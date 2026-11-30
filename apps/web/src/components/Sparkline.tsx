@@ -1,4 +1,8 @@
+import { highlightProps, useHighlight } from './highlight.tsx';
+
 export interface SparklineSeries {
+  /** What it is, such as "Read": the text it stands for is highlighted with it. */
+  name?: string;
   /** Oldest first. Null is a gap, such as the first CPU sample. */
   values: (number | null)[];
   /** Picks the series' colour: "primary" or "secondary". */
@@ -48,6 +52,7 @@ export function Sparkline({
   const largest = Math.max(0, ...series.flatMap((s) => s.values.map((v) => v ?? 0)));
   const top = max ?? (largest > 0 ? largest : 1);
   const points = Math.max(0, ...series.map((s) => s.values.length));
+  const highlighter = useHighlight();
   return (
     <svg
       className="sparkline"
@@ -59,14 +64,30 @@ export function Sparkline({
       data-points={points}
       data-grow
     >
-      {series.map((s, i) => (
-        <path
-          key={i}
-          className={`sparkline__line sparkline__line--${s.tone}`}
-          d={sparklinePath(s.values, capacity, top)}
-          vectorEffect="non-scaling-stroke"
-        />
-      ))}
+      {series.map((s, i) => {
+        const d = sparklinePath(s.values, capacity, top);
+        const line = (
+          <path
+            className={`sparkline__line sparkline__line--${s.tone}`}
+            d={d}
+            vectorEffect="non-scaling-stroke"
+          />
+        );
+        if (s.name === undefined) return <g key={i}>{line}</g>;
+        return (
+          <g
+            key={i}
+            className="chart__series"
+            data-testid="sparkline-series"
+            {...highlightProps(highlighter, s.name)}
+          >
+            {line}
+            <path className="chart__line-hit" d={d} vectorEffect="non-scaling-stroke">
+              <title>{s.name}</title>
+            </path>
+          </g>
+        );
+      })}
     </svg>
   );
 }

@@ -21,6 +21,12 @@ import {
 } from '@lookout/shared';
 import { Card, LevelBadge, Meter, Stat } from '../components/Card.tsx';
 import { Sparkline } from '../components/Sparkline.tsx';
+import {
+  HighlightProvider,
+  highlightProps,
+  useHighlighter,
+  type Highlighter,
+} from '../components/highlight.tsx';
 import { formatBytes, formatDuration, formatLoad, formatPercent, formatRate } from '../format.ts';
 import { useLiveEvent, useThresholds } from '../live.ts';
 import { PageGrid } from '../grid/PageGrid.tsx';
@@ -50,41 +56,50 @@ export function OverviewCard({ overview }: { overview: HostOverview }) {
 }
 
 export function CpuCard({ cpu, window }: { cpu: CpuMetrics; window?: LiveWindowSnapshot }) {
-  const level = thresholdLevel(cpu.usagePercent, useThresholds());
+  const thresholds = useThresholds();
+  const level = thresholdLevel(cpu.usagePercent, thresholds);
+  const highlighter = useHighlighter();
   return (
-    <Card title="CPU" testId="cpu-card">
-      <p className="headline">
-        <span className="headline__value" data-testid="cpu-percent">
-          {formatPercent(cpu.usagePercent)}
-        </span>
-        <span className="headline__label">in use</span>
-        <LevelBadge level={level} testId="cpu-level" />
-      </p>
-      <Meter percent={cpu.usagePercent} label="CPU usage" level={level} />
-      {window && (
-        <Sparkline
-          series={[{ values: window.points.map((p) => p.cpuPercent), tone: 'primary' }]}
-          capacity={window.capacity}
-          max={100}
-          label={`CPU usage, ${windowLabel(window)}`}
-          testId="cpu-sparkline"
-        />
-      )}
-      <dl className="stats stats--inline" aria-label="Load average">
-        <Stat label="Load 1m" value={formatLoad(cpu.load.one)} testId="load-1" />
-        <Stat label="5m" value={formatLoad(cpu.load.five)} />
-        <Stat label="15m" value={formatLoad(cpu.load.fifteen)} />
-      </dl>
-      <ul className="cores" aria-label="Per-core usage">
-        {cpu.perCore.map((usage, index) => (
-          <li key={index} className="cores__item">
-            <span className="cores__name">Core {index}</span>
-            <Meter percent={usage} label={`Core ${index} usage`} />
-            <span className="cores__value">{formatPercent(usage)}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <HighlightProvider highlighter={highlighter}>
+      <Card title="CPU" testId="cpu-card">
+        <p className="headline hl" {...highlightProps(highlighter, 'CPU')}>
+          <span className={`headline__value tone--${level}`} data-testid="cpu-percent">
+            {formatPercent(cpu.usagePercent)}
+          </span>
+          <span className="headline__label">in use</span>
+          <LevelBadge level={level} testId="cpu-level" />
+        </p>
+        <Meter percent={cpu.usagePercent} label="CPU usage" level={level} />
+        {window && (
+          <Sparkline
+            series={[
+              { name: 'CPU', values: window.points.map((p) => p.cpuPercent), tone: 'primary' },
+            ]}
+            capacity={window.capacity}
+            max={100}
+            label={`CPU usage, ${windowLabel(window)}`}
+            testId="cpu-sparkline"
+          />
+        )}
+        <dl className="stats stats--inline" aria-label="Load average">
+          <Stat label="Load 1m" value={formatLoad(cpu.load.one)} testId="load-1" />
+          <Stat label="5m" value={formatLoad(cpu.load.five)} />
+          <Stat label="15m" value={formatLoad(cpu.load.fifteen)} />
+        </dl>
+        <ul className="cores" aria-label="Per-core usage">
+          {cpu.perCore.map((usage, index) => {
+            const coreLevel = thresholdLevel(usage, thresholds);
+            return (
+              <li key={index} className="cores__item">
+                <span className="cores__name">Core {index}</span>
+                <Meter percent={usage} label={`Core ${index} usage`} level={coreLevel} />
+                <span className={`cores__value tone--${coreLevel}`}>{formatPercent(usage)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+    </HighlightProvider>
   );
 }
 
@@ -98,63 +113,72 @@ export function MemoryCard({
   const thresholds = useThresholds();
   const level = thresholdLevel(memory.usagePercent, thresholds);
   const swapLevel = thresholdLevel(memory.swap?.usagePercent ?? null, thresholds);
+  const highlighter = useHighlighter();
   return (
-    <Card
-      title="Memory"
-      testId="memory-card"
-      actions={
-        <Link
-          href={PATHS.memory}
-          className="button button--quiet button--small"
-          testId="memory-what"
-        >
-          What is using it
-        </Link>
-      }
-    >
-      <p className="headline">
-        <span className="headline__value" data-testid="memory-percent">
-          {formatPercent(memory.usagePercent)}
-        </span>
-        <span className="headline__label">in use</span>
-        <LevelBadge level={level} testId="memory-level" />
-      </p>
-      <Meter percent={memory.usagePercent} label="Memory usage" level={level} />
-      {window && (
-        <Sparkline
-          series={[{ values: window.points.map((p) => p.memoryPercent), tone: 'primary' }]}
-          capacity={window.capacity}
-          max={100}
-          label={`Memory usage, ${windowLabel(window)}`}
-          testId="memory-sparkline"
-        />
-      )}
-      <dl className="stats stats--inline">
-        <Stat label="Used" value={formatBytes(memory.usedBytes)} />
-        <Stat label="Available" value={formatBytes(memory.availableBytes)} />
-        <Stat label="Total" value={formatBytes(memory.totalBytes)} />
-      </dl>
-      <h3 className="card__subtitle">
-        Swap <LevelBadge level={swapLevel} testId="swap-level" />
-      </h3>
-      {memory.swap ? (
-        <>
-          <Meter percent={memory.swap.usagePercent} label="Swap usage" level={swapLevel} />
-          <dl className="stats stats--inline">
-            <Stat
-              label="Used"
-              value={`${formatBytes(memory.swap.usedBytes)} (${formatPercent(memory.swap.usagePercent)})`}
-              testId="swap-used"
-            />
-            <Stat label="Total" value={formatBytes(memory.swap.totalBytes)} />
-          </dl>
-        </>
-      ) : (
-        <p className="muted" data-testid="no-swap">
-          No swap
+    <HighlightProvider highlighter={highlighter}>
+      <Card
+        title="Memory"
+        testId="memory-card"
+        actions={
+          <Link
+            href={PATHS.memory}
+            className="button button--quiet button--small"
+            testId="memory-what"
+          >
+            What is using it
+          </Link>
+        }
+      >
+        <p className="headline hl" {...highlightProps(highlighter, 'Memory')}>
+          <span className={`headline__value tone--${level}`} data-testid="memory-percent">
+            {formatPercent(memory.usagePercent)}
+          </span>
+          <span className="headline__label">in use</span>
+          <LevelBadge level={level} testId="memory-level" />
         </p>
-      )}
-    </Card>
+        <Meter percent={memory.usagePercent} label="Memory usage" level={level} />
+        {window && (
+          <Sparkline
+            series={[
+              {
+                name: 'Memory',
+                values: window.points.map((p) => p.memoryPercent),
+                tone: 'primary',
+              },
+            ]}
+            capacity={window.capacity}
+            max={100}
+            label={`Memory usage, ${windowLabel(window)}`}
+            testId="memory-sparkline"
+          />
+        )}
+        <dl className="stats stats--inline">
+          <Stat label="Used" value={formatBytes(memory.usedBytes)} />
+          <Stat label="Available" value={formatBytes(memory.availableBytes)} />
+          <Stat label="Total" value={formatBytes(memory.totalBytes)} />
+        </dl>
+        <h3 className="card__subtitle">
+          Swap {memory.swap && <LevelBadge level={swapLevel} testId="swap-level" />}
+        </h3>
+        {memory.swap ? (
+          <>
+            <Meter percent={memory.swap.usagePercent} label="Swap usage" level={swapLevel} />
+            <dl className="stats stats--inline">
+              <Stat
+                label="Used"
+                value={`${formatBytes(memory.swap.usedBytes)} (${formatPercent(memory.swap.usagePercent)})`}
+                testId="swap-used"
+              />
+              <Stat label="Total" value={formatBytes(memory.swap.totalBytes)} />
+            </dl>
+          </>
+        ) : (
+          <p className="muted" data-testid="no-swap">
+            No swap
+          </p>
+        )}
+      </Card>
+    </HighlightProvider>
   );
 }
 
@@ -181,7 +205,9 @@ export function DiskCard({ disks }: { disks: DiskFilesystem[] }) {
                   </span>
                   <span className="disks__percent">
                     <LevelBadge level={level} testId="disk-level" />
-                    <span data-testid="disk-percent">{formatPercent(disk.usagePercent)}</span>
+                    <span className={`tone--${level}`} data-testid="disk-percent">
+                      {formatPercent(disk.usagePercent)}
+                    </span>
                   </span>
                 </div>
                 <Meter
@@ -211,67 +237,100 @@ const total = (values: (number | null)[]) =>
   values.every((v) => v === null) ? null : values.reduce<number>((a, b) => a + (b ?? 0), 0);
 
 /** A two-series throughput chart with its legend. */
-function ThroughputLegend({ first, second }: { first: string; second: string }) {
+function ThroughputLegend({
+  first,
+  second,
+  highlighter,
+}: {
+  first: string;
+  second: string;
+  highlighter: Highlighter;
+}) {
   return (
     <p className="legend muted">
-      <span className="legend__item legend__item--primary">{first}</span>
-      <span className="legend__item legend__item--secondary">{second}</span>
+      <span
+        className="legend__item legend__item--primary hl"
+        data-testid="legend-item"
+        {...highlightProps(highlighter, first)}
+      >
+        {first}
+      </span>
+      <span
+        className="legend__item legend__item--secondary hl"
+        data-testid="legend-item"
+        {...highlightProps(highlighter, second)}
+      >
+        {second}
+      </span>
     </p>
   );
 }
 
 export function DiskIoCard({ diskIo, window }: { diskIo: DiskIo[]; window?: LiveWindowSnapshot }) {
+  const highlighter = useHighlighter();
   return (
-    <Card title="Disc I/O" testId="disk-io-card">
-      <dl className="stats stats--inline stats--headline">
-        <Stat
-          label="Read"
-          value={formatRate(total(diskIo.map((d) => d.readBytesPerSecond)))}
-          testId="disk-read"
-        />
-        <Stat
-          label="Write"
-          value={formatRate(total(diskIo.map((d) => d.writeBytesPerSecond)))}
-          testId="disk-write"
-        />
-      </dl>
-      {window && (
-        <>
-          <Sparkline
-            series={[
-              { values: window.points.map((p) => p.diskReadBytesPerSecond), tone: 'primary' },
-              { values: window.points.map((p) => p.diskWriteBytesPerSecond), tone: 'secondary' },
-            ]}
-            capacity={window.capacity}
-            label={`Disc read and write throughput, ${windowLabel(window)}`}
-            testId="disk-io-sparkline"
+    <HighlightProvider highlighter={highlighter}>
+      <Card title="Disc I/O" testId="disk-io-card">
+        <dl className="stats stats--inline stats--headline">
+          <Stat
+            label="Read"
+            value={formatRate(total(diskIo.map((d) => d.readBytesPerSecond)))}
+            testId="disk-read"
+            linked={highlightProps(highlighter, 'Read')}
           />
-          <ThroughputLegend first="Read" second="Write" />
-        </>
-      )}
-      {diskIo.length === 0 ? (
-        <p className="muted">No physical discs found.</p>
-      ) : (
-        <table className="rates">
-          <thead>
-            <tr>
-              <th scope="col">Device</th>
-              <th scope="col">Read</th>
-              <th scope="col">Write</th>
-            </tr>
-          </thead>
-          <tbody>
-            {diskIo.map((disk) => (
-              <tr key={disk.device} data-testid="disk-io-row">
-                <th scope="row">{disk.device}</th>
-                <td>{formatRate(disk.readBytesPerSecond)}</td>
-                <td>{formatRate(disk.writeBytesPerSecond)}</td>
+          <Stat
+            label="Write"
+            value={formatRate(total(diskIo.map((d) => d.writeBytesPerSecond)))}
+            testId="disk-write"
+            linked={highlightProps(highlighter, 'Write')}
+          />
+        </dl>
+        {window && (
+          <>
+            <Sparkline
+              series={[
+                {
+                  name: 'Read',
+                  values: window.points.map((p) => p.diskReadBytesPerSecond),
+                  tone: 'primary',
+                },
+                {
+                  name: 'Write',
+                  values: window.points.map((p) => p.diskWriteBytesPerSecond),
+                  tone: 'secondary',
+                },
+              ]}
+              capacity={window.capacity}
+              label={`Disc read and write throughput, ${windowLabel(window)}`}
+              testId="disk-io-sparkline"
+            />
+            <ThroughputLegend first="Read" second="Write" highlighter={highlighter} />
+          </>
+        )}
+        {diskIo.length === 0 ? (
+          <p className="muted">No physical discs found.</p>
+        ) : (
+          <table className="rates">
+            <thead>
+              <tr>
+                <th scope="col">Device</th>
+                <th scope="col">Read</th>
+                <th scope="col">Write</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Card>
+            </thead>
+            <tbody>
+              {diskIo.map((disk) => (
+                <tr key={disk.device} data-testid="disk-io-row">
+                  <th scope="row">{disk.device}</th>
+                  <td>{formatRate(disk.readBytesPerSecond)}</td>
+                  <td>{formatRate(disk.writeBytesPerSecond)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </HighlightProvider>
   );
 }
 
@@ -300,79 +359,93 @@ export function NetworkCard({
   const shown = byTraffic(showVirtual ? network : network.filter((nic) => !nic.virtual));
   const real = network.filter((nic) => !nic.virtual);
   const hidden = network.length - real.length;
+  const highlighter = useHighlighter();
   return (
-    <Card
-      title="Network"
-      testId="network-card"
-      actions={
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={showVirtual}
-            onChange={(event) => setShowVirtual(event.target.checked)}
-          />
-          Show loopback and veth{hidden > 0 ? ` (${hidden})` : ''}
-        </label>
-      }
-      lead={
-        <dl className="stats stats--inline stats--headline">
-          <Stat
-            label="Receive"
-            value={formatRate(total(real.map((n) => n.rxBytesPerSecond)))}
-            testId="net-rx"
-          />
-          <Stat
-            label="Transmit"
-            value={formatRate(total(real.map((n) => n.txBytesPerSecond)))}
-            testId="net-tx"
-          />
-        </dl>
-      }
-    >
-      {window && (
-        <>
-          <Sparkline
-            series={[
-              { values: window.points.map((p) => p.networkRxBytesPerSecond), tone: 'primary' },
-              { values: window.points.map((p) => p.networkTxBytesPerSecond), tone: 'secondary' },
-            ]}
-            capacity={window.capacity}
-            label={`Network receive and transmit throughput, ${windowLabel(window)}`}
-            testId="network-sparkline"
-          />
-          <ThroughputLegend first="Receive" second="Transmit" />
-        </>
-      )}
-      {shown.length === 0 ? (
-        <p className="muted">No network interfaces found.</p>
-      ) : (
-        <table className="rates">
-          <thead>
-            <tr>
-              <th scope="col">Interface</th>
-              <th scope="col">Receive</th>
-              <th scope="col">Transmit</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((nic) => (
-              <tr key={nic.name} data-testid="network-row">
-                <th scope="row" data-testid="network-name">
-                  {nic.name}
-                </th>
-                <td>{formatRate(nic.rxBytesPerSecond)}</td>
-                <td>{formatRate(nic.txBytesPerSecond)}</td>
+    <HighlightProvider highlighter={highlighter}>
+      <Card
+        title="Network"
+        testId="network-card"
+        actions={
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={showVirtual}
+              onChange={(event) => setShowVirtual(event.target.checked)}
+            />
+            Show loopback and veth{hidden > 0 ? ` (${hidden})` : ''}
+          </label>
+        }
+        lead={
+          <dl className="stats stats--inline stats--headline">
+            <Stat
+              label="Receive"
+              value={formatRate(total(real.map((n) => n.rxBytesPerSecond)))}
+              testId="net-rx"
+              linked={highlightProps(highlighter, 'Receive')}
+            />
+            <Stat
+              label="Transmit"
+              value={formatRate(total(real.map((n) => n.txBytesPerSecond)))}
+              testId="net-tx"
+              linked={highlightProps(highlighter, 'Transmit')}
+            />
+          </dl>
+        }
+      >
+        {window && (
+          <>
+            <Sparkline
+              series={[
+                {
+                  name: 'Receive',
+                  values: window.points.map((p) => p.networkRxBytesPerSecond),
+                  tone: 'primary',
+                },
+                {
+                  name: 'Transmit',
+                  values: window.points.map((p) => p.networkTxBytesPerSecond),
+                  tone: 'secondary',
+                },
+              ]}
+              capacity={window.capacity}
+              label={`Network receive and transmit throughput, ${windowLabel(window)}`}
+              testId="network-sparkline"
+            />
+            <ThroughputLegend first="Receive" second="Transmit" highlighter={highlighter} />
+          </>
+        )}
+        {shown.length === 0 ? (
+          <p className="muted">No network interfaces found.</p>
+        ) : (
+          <table className="rates">
+            <thead>
+              <tr>
+                <th scope="col">Interface</th>
+                <th scope="col">Receive</th>
+                <th scope="col">Transmit</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Card>
+            </thead>
+            <tbody>
+              {shown.map((nic) => (
+                <tr key={nic.name} data-testid="network-row">
+                  <th scope="row" data-testid="network-name">
+                    {nic.name}
+                  </th>
+                  <td>{formatRate(nic.rxBytesPerSecond)}</td>
+                  <td>{formatRate(nic.txBytesPerSecond)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </HighlightProvider>
   );
 }
 
 /** The Host's largest folders, by the disc space each uses, with when they were scanned. */
 export function FoldersCard({ scan, now }: { scan: FolderScan | undefined; now: number }) {
+  const highlighter = useHighlighter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scanning = scan?.state === 'scanning';
@@ -429,10 +502,16 @@ export function FoldersCard({ scan, now }: { scan: FolderScan | undefined; now: 
                   .map((f) => `${f.path} ${formatBytes(f.bytes)}`)
                   .join(', ')}`}
                 testId="folders-pie"
+                highlighter={highlighter}
               />
               <ol className="disks folders">
                 {scan.folders.map((folder, index) => (
-                  <li key={folder.path} className="disks__item" data-testid="folder">
+                  <li
+                    key={folder.path}
+                    className="disks__item hl"
+                    data-testid="folder"
+                    {...highlightProps(highlighter, sliceKey(scan.folders, index))}
+                  >
                     <div className="disks__head">
                       <span className="disks__mount">
                         <span
@@ -485,6 +564,11 @@ export function FoldersCard({ scan, now }: { scan: FolderScan | undefined; now: 
   );
 }
 
+/** The key linking a folder in the list to its pie slice: its path, or "other". */
+export function sliceKey(folders: readonly { path: string }[], index: number): string {
+  return sliceClass(index, folders.length) === 'other' ? 'other' : folders[index]!.path;
+}
+
 /** Which pie slice a folder is: its place, or "other" past the slices a pie can show. */
 export function sliceClass(index: number, count: number): string {
   return count > PIE_SLICES && index >= PIE_SLICES - 1 ? 'other' : String(index + 1);
@@ -502,7 +586,7 @@ export function pieSlices(folders: readonly FolderScan['folders'][number][]) {
 
 const DOCKER_PARTS = [
   { key: 'images', name: 'Images', point: 'imagesBytes', tone: 'primary' },
-  { key: 'containers', name: 'Containers', point: 'containersBytes', tone: 'warn' },
+  { key: 'containers', name: 'Containers', point: 'containersBytes', tone: 'tertiary' },
   { key: 'volumes', name: 'Volumes', point: 'volumesBytes', tone: 'secondary' },
   { key: 'buildCache', name: 'Build cache', point: 'buildCacheBytes', tone: 'muted' },
 ] as const;
@@ -522,6 +606,7 @@ export function DockerDiskCard({
   now: number;
   onMeasured: () => void;
 }) {
+  const highlighter = useHighlighter();
   let body;
   if (!overview) {
     body = error ? (
@@ -554,7 +639,13 @@ export function DockerDiskCard({
       0,
     );
     const row = (name: string, part: DockerDiskPart, key: string) => (
-      <tr key={key} data-testid="docker-disk-row" data-part={key}>
+      <tr
+        key={key}
+        data-testid="docker-disk-row"
+        data-part={key}
+        className="hl"
+        {...highlightProps(highlighter, name)}
+      >
         <th scope="row">{name}</th>
         <td>{part.count.toLocaleString('en-GB')}</td>
         <td>{formatBytes(part.bytes)}</td>
@@ -605,7 +696,7 @@ export function DockerDiskCard({
   }
   return (
     <Card title="Docker disc" testId="docker-disk-card">
-      {body}
+      <HighlightProvider highlighter={highlighter}>{body}</HighlightProvider>
       {overview?.available && (
         <MeasureNow
           state={overview.measure.state}

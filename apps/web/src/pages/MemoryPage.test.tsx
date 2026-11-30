@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MemoryDetail } from '@lookout/shared';
 import { MemoryPage } from './MemoryPage.tsx';
@@ -46,5 +46,17 @@ describe('MemoryPage', () => {
         .map((bar) => bar.getAttribute('aria-label')),
     ).toEqual(['Server memory: 1000 MiB', 'In use: 500 MiB', 'postgres: 300 MiB']);
     expect(screen.getByTestId('memory-unreadable').textContent).toContain('2 processes');
+  });
+
+  it('pointing at a part of the bar highlights its row', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(DETAIL)))),
+    );
+    render(<MemoryPage />);
+    const bars = await screen.findAllByTestId('memory-part-bar');
+    fireEvent.pointerEnter(bars[2]!, { pointerType: 'mouse' });
+    const rows = screen.getAllByTestId('memory-part');
+    expect(rows.map((r) => r.dataset.highlight)).toEqual(['off', 'off', 'on', 'off', 'off']);
   });
 });
