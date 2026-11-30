@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.0](https://github.com/adrianeyre/lookout/compare/v1.4.0...v1.5.0) (2026-11-30)
+
+### Features
+
+* **web:** linked chart highlighting, and green, amber and red for every status ([3faadf5](https://github.com/adrianeyre/lookout/commit/3faadf52b6d6730a0efc4b6f22205dd0a33468f7))
+
 ## [1.4.0](https://github.com/adrianeyre/lookout/compare/v1.3.0...v1.4.0) (2026-11-30)
 
 ### Features
