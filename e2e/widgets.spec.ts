@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_PORT, login, siteUrl } from './server.ts';
+import { showWholePage } from './whole-page.ts';
 
 const widget = (page: Page, id: string) => page.locator(`[data-widget="${id}"]`);
 const cell = (page: Page, id: string) =>
@@ -99,6 +100,7 @@ for (const path of [
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('menuitem', { name: 'Widgets' }).click();
     await expect(page.getByRole('menu', { name: 'Widgets' })).toBeVisible();
+    await showWholePage(page);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
