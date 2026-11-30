@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerPath, routeFor, sitePath } from './router.ts';
+import { containerPath, folderPath, routeFor, sitePath } from './router.ts';
 
 describe('routeFor', () => {
   it('maps every page', () => {
@@ -26,5 +26,22 @@ describe('routeFor', () => {
 
   it('round-trips a Container path', () => {
     expect(routeFor(containerPath('my.app_1'))).toEqual({ name: 'container', id: 'my.app_1' });
+  });
+
+  it('round-trips a Disc folders path, with the top-level folder it started from', () => {
+    expect(routeFor('/memory')).toEqual({ name: 'memory' });
+    expect(routeFor(folderPath('/var/lib docker', '/var'))).toEqual({
+      name: 'folders',
+      path: '/var/lib docker',
+      top: '/var',
+    });
+    expect(routeFor(folderPath('/srv'))).toEqual({ name: 'folders', path: '/srv', top: null });
+    expect(routeFor('/folders')).toBeNull();
+    expect(routeFor('/folders?path=srv')).toBeNull();
+    expect(routeFor('/folders?path=%2Fsrv&top=x')).toEqual({
+      name: 'folders',
+      path: '/srv',
+      top: null,
+    });
   });
 });

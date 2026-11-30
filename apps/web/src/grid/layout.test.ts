@@ -238,11 +238,16 @@ describe('no holes', () => {
 
   it('as drawn, each Widget reaches down to the one under it or the foot of its Zone', () => {
     const drawn = filled(defaultLayout('host'));
-    // Overview and Memory end at row 28, beside columns that end at row 32.
-    expect(drawn['host.memory']).toMatchObject({ y: 10, h: 22 });
+    // Largest folders starts at row 28, under Memory; CPU, which ends at row 16, reaches down to it.
+    expect(drawn['host.memory']).toMatchObject({ y: 10, h: 18 });
     expect(drawn['host.overview']!.h).toBe(10);
+    expect(drawn['host.cpu']).toMatchObject({ y: 0, h: 28 });
+    // Network sits beside Largest folders, and both end where Docker disc starts.
     const bottom = drawn['host.folders']!;
-    expect(bottom.y + bottom.h).toBe(56);
+    expect(bottom).toMatchObject({ x: 0, w: 8 });
+    expect(bottom.y + bottom.h).toBe(52);
+    expect(drawn['host.network']).toMatchObject({ x: 8, w: 4 });
+    expect(drawn['host.network']!.y + drawn['host.network']!.h).toBe(52);
     expectNoOverlaps(drawn);
   });
 });

@@ -6,7 +6,9 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import {
   CONTAINER_STATS_STREAM_PATH,
   DEFAULT_LOG_TAIL,
+  FOLDER_DETAIL_PATH,
   FOLDER_SCAN_PATH,
+  MEMORY_DETAIL_PATH,
   LIVE_STREAM_PATH,
   LOG_TAIL_OPTIONS,
   SITE_ID,
@@ -28,6 +30,7 @@ import {
   type DockerStatus,
   type EnvValue,
   type FolderScan,
+  type MemoryDetail,
   type HostedSite,
   type LiveEvents,
   type LogLine,
@@ -64,6 +67,7 @@ import { ContainerStore } from './docker/store.ts';
 import { VolumeService } from './docker/volumes.ts';
 import { HostRoot } from './host-root.ts';
 import { FolderScanner } from './folders/scan.ts';
+import { MemoryDetailReader } from './metrics/processes.ts';
 import type { BlockUnitProbe } from './metrics/block-size.ts';
 import { DiskReader } from './metrics/disks.ts';
 import { HostSampler } from './sampler.ts';
@@ -118,6 +122,8 @@ export interface AppOptions {
   startFolderScanner?: boolean;
   /** How long after startup the first folder scan starts (default 30 s). */
   folderScanDelayMs?: number;
+  /** The smallest folder the scan keeps for the Disc folders page (FOLDER_TREE_MIN_BYTES). */
+  folderTreeMinBytes?: number;
   /** Where the password is kept. Defaults to one opened from config (tests replace it). */
   passwordStore?: PasswordStore;
   /** Whether to start Site Stats (reading access logs, measuring sizes). Off in most unit tests. */
@@ -232,7 +238,16 @@ interface EventStream<Events> {
 export const DEFAULT_WEB_DIST = fileURLToPath(new URL('../../web/dist/', import.meta.url));
 
 /** Page routes served by the SPA. */
-const PAGES = ['/', '/containers', '/containers/:id', '/websites', '/websites/:id', '/settings'];
+const PAGES = [
+  '/',
+  '/folders',
+  '/memory',
+  '/containers',
+  '/containers/:id',
+  '/websites',
+  '/websites/:id',
+  '/settings',
+];
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const { config, docker } = options;
@@ -342,9 +357,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     disks: () => diskReader.read(),
     intervalHours: config.folderScanHours,
     ...(options.folderScanDelayMs !== undefined ? { firstDelayMs: options.folderScanDelayMs } : {}),
+    ...(options.folderTreeMinBytes !== undefined
+      ? { treeMinBytes: options.folderTreeMinBytes }
+      : {}),
     now,
     log: app.log,
   });
+  const memoryDetail = new MemoryDetailReader(
+    hostRoot,
+    (id) => store.snapshot.containers.find((c) => c.id === id)?.name ?? null,
+    now,
+  );
   // Container Hosted Sites follow the Container list, which follows Docker events.
   store.subscribe((snapshot) => siteMonitor.updateContainers(snapshot));
   const volumes = new VolumeService(docker, app.log, now);
@@ -923,6 +946,32 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
 
   app.get('/api/folders', async (): Promise<FolderScan> => folderScanner.snapshot);
+
+  // One folder's subfolders, for the Disc folders page. It only looks up what the latest scan
+  // kept, by its exact path: nothing on the Host is read, so no path can reach anything.
+  app.get<{ Querystring: { path?: string } }>(FOLDER_DETAIL_PATH, async (request, reply) => {
+    const folder = request.query.path;
+    const notKept = () =>
+      reply
+        .code(404)
+        .send({ error: 'The latest scan has no size for this folder' } satisfies ApiError);
+    if (typeof folder !== 'string' || !folder.startsWith('/') || folder.length > 4096) {
+      return notKept();
+    }
+    return folderScanner.folderDetail(folder) ?? notKept();
+  });
+
+  // What uses the Host's memory, for the Memory page: read from /proc when asked (rate-limited).
+  app.get(MEMORY_DETAIL_PATH, async (_request, reply) => {
+    try {
+      return (await memoryDetail.read()) satisfies MemoryDetail;
+    } catch (error) {
+      app.log.warn({ err: error }, 'Memory detail failed');
+      return reply
+        .code(503)
+        .send({ error: "The Host's memory could not be read" } satisfies ApiError);
+    }
+  });
 
   // "Scan now". It takes nothing, so it can only walk what Disk space lists; one scan runs at
   // a time. The Origin check above makes it CSRF-safe.

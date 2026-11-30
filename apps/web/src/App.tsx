@@ -3,12 +3,14 @@ import { Layout } from './components/Layout.tsx';
 import { LiveClient, LiveContext } from './live.ts';
 import { ContainerDetailPage } from './pages/ContainerDetailPage.tsx';
 import { ContainersPage } from './pages/ContainersPage.tsx';
+import { FoldersPage } from './pages/FoldersPage.tsx';
 import { HostPage } from './pages/HostPage.tsx';
+import { MemoryPage } from './pages/MemoryPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { SiteStatsPage } from './pages/SiteStatsPage.tsx';
 import { WebsitesPage } from './pages/WebsitesPage.tsx';
-import { routeFor, usePathname, type Route } from './router.ts';
+import { routeFor, useLocation, type Route } from './router.ts';
 
 type DashboardRoute = Exclude<Route, { name: 'login' }>;
 
@@ -16,6 +18,10 @@ function Page({ route }: { route: DashboardRoute }) {
   switch (route.name) {
     case 'host':
       return <HostPage />;
+    case 'folders':
+      return <FoldersPage key={route.path} path={route.path} top={route.top} />;
+    case 'memory':
+      return <MemoryPage />;
     case 'containers':
       return <ContainersPage />;
     case 'container':
@@ -48,7 +54,7 @@ function Dashboard({ route }: { route: DashboardRoute }) {
 }
 
 export function App() {
-  const route = routeFor(usePathname());
+  const route = routeFor(useLocation());
   if (route?.name === 'login') {
     return <LoginPage onSuccess={() => window.location.assign('/')} />;
   }

@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FOLDER_SCAN_PATH, type FolderScan } from '@lookout/shared';
-import { FoldersCard } from './HostPage.tsx';
+import { FoldersCard, pieSlices, sliceClass } from './HostPage.tsx';
 
 const NOW = Date.parse('2026-11-25T12:00:00Z');
 const GiB = 1024 ** 3;
@@ -99,5 +99,27 @@ describe('FoldersCard', () => {
     const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Scanning…' });
     expect(button.disabled).toBe(true);
     expect(screen.getByTestId('folders-status').textContent).toBe('Scanning… 10 folders so far');
+  });
+
+  it('draws a pie of the folders, each linking to its subfolders', () => {
+    render(<FoldersCard scan={done} now={NOW} />);
+    expect(screen.getAllByTestId('pie-slice')).toHaveLength(2);
+    expect(screen.getAllByTestId('folder-link')[0]!.getAttribute('href')).toBe(
+      '/folders?path=%2Fvar%2Flib%2Fdocker%2Fvolumes&top=%2Fvar%2Flib%2Fdocker%2Fvolumes',
+    );
+  });
+
+  it('past six folders, puts the smallest together as one slice', () => {
+    const folders = Array.from({ length: 10 }, (_, i) => ({
+      ...done.folders[0]!,
+      path: `/f${i}`,
+      bytes: 100 - i,
+    }));
+    const slices = pieSlices(folders);
+    expect(slices).toHaveLength(6);
+    expect(slices.at(-1)).toEqual({ key: 'other', value: 95 + 94 + 93 + 92 + 91, other: true });
+    expect(sliceClass(4, 10)).toBe('5');
+    expect(sliceClass(5, 10)).toBe('other');
+    expect(sliceClass(5, 6)).toBe('6');
   });
 });

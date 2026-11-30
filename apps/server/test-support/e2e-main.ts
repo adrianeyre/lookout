@@ -126,6 +126,8 @@ const app = await buildApp({
   statsFlushMs: 250,
   // The first scan of the largest folders starts straight away, not after 30 s.
   folderScanDelayMs: 500,
+  // Its made-up folders are small: keep every one for the Disc folders page.
+  folderTreeMinBytes: 1,
   // Site Stats read the access log and write their totals quickly, and measure sizes soon.
   siteStatsPollMs: 250,
   siteStatsWriteMs: 250,

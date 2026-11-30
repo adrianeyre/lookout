@@ -17,7 +17,7 @@ const outDir = fileURLToPath(new URL('../../../docs/images/', import.meta.url));
 
 interface View {
   name: string;
-  page: 'host' | 'containers' | 'detail' | 'websites' | 'site' | 'settings';
+  page: 'host' | 'folders' | 'memory' | 'containers' | 'detail' | 'websites' | 'site' | 'settings';
   /** Waits until the view is fully drawn, and sets up anything the screenshot shows. */
   prepare(page: Page): Promise<void>;
 }
@@ -68,6 +68,20 @@ const VIEWS: View[] = [
       await page
         .getByTestId('folders-card')
         .evaluate((el) => el.closest('.widget')!.scrollIntoView({ block: 'start' }));
+    },
+  },
+  {
+    name: 'disc-folders',
+    page: 'folders',
+    prepare: async (page) => {
+      await page.getByTestId('subfolder').first().waitFor();
+    },
+  },
+  {
+    name: 'memory',
+    page: 'memory',
+    prepare: async (page) => {
+      await page.getByTestId('memory-process').first().waitFor();
     },
   },
   {
