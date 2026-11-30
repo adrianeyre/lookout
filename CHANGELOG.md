@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.4.0](https://github.com/adrianeyre/lookout/compare/v1.3.0...v1.4.0) (2026-11-30)
+
+### Features
+
+* **host:** Disc folders and Memory pages, Largest folders as a pie ([5e308a3](https://github.com/adrianeyre/lookout/commit/5e308a3384bc1f35314a0a1f2feff0b2b221ab23))
+* **web:** say Disc everywhere it is shown, refresh screenshots with the new pages ([e52f96b](https://github.com/adrianeyre/lookout/commit/e52f96b6c1812140824004f7cc32076b4a0529bf))
+
+### Bug Fixes
+
+* **host:** 24px folder link targets, and resize test on a Widget drawn at its own height ([6452d8b](https://github.com/adrianeyre/lookout/commit/6452d8b5e885e53477d469b7c57da5661d58d3ed))
+
 ## [1.3.0](https://github.com/adrianeyre/lookout/compare/v1.2.0...v1.3.0) (2026-11-26)
 
 ### Features
