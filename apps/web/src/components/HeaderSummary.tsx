@@ -49,7 +49,7 @@ function Figure({
 
 /**
  * One line answering "is anything wrong?" on every page (FR-2), e.g.
- * "Containers: 4 running · 1 flagged | CPU 12% | Mem 61% | Disk 72%".
+ * "Containers: 4 running · 1 flagged | CPU 12% | Mem 61% | Disc 72%".
  */
 export function HeaderSummaryView({
   containers,
@@ -67,7 +67,7 @@ export function HeaderSummaryView({
   const sitesUp = checked.filter((site) => site.status !== 'down').length;
   const sitesDown = checked.length - sitesUp;
   const counts = containers?.available ? countContainers(containers.containers) : null;
-  // Disk shows the fullest filesystem.
+  // Disc shows the fullest filesystem.
   const fullest = host?.disks.reduce<number | null>(
     (max, disk) => (max === null || disk.usagePercent > max ? disk.usagePercent : max),
     null,
@@ -119,7 +119,7 @@ export function HeaderSummaryView({
             testId="summary-mem"
           />
           {fullest !== undefined && fullest !== null && (
-            <Figure label="Disk" percent={fullest} thresholds={thresholds} testId="summary-disk" />
+            <Figure label="Disc" percent={fullest} thresholds={thresholds} testId="summary-disk" />
           )}
         </span>
       )}

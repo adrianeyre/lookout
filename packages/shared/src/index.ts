@@ -90,13 +90,26 @@ export {
 export { inline as changelogInline, renderChangelog, type Changelog } from './changelog.ts';
 export {
   FOLDER_COUNT,
+  FOLDER_DETAIL_PATH,
   FOLDER_SCAN_LIMITS,
   FOLDER_SCAN_PATH,
+  FOLDER_TREE_CHILDREN,
+  FOLDER_TREE_MAX,
+  FOLDER_TREE_MIN_BYTES,
   PRIVATE_FOLDERS,
+  type FolderChild,
+  type FolderDetail,
   type FolderScan,
   type FolderScanState,
   type FolderUsage,
 } from './folders.ts';
+export {
+  MEMORY_DETAIL_PATH,
+  MEMORY_TOP_PROCESSES,
+  type MemoryDetail,
+  type MemoryPart,
+  type MemoryProcess,
+} from './memory.ts';
 export {
   STATS_HOURLY_KEEP_HOURS,
   STATS_MEASURE_PATH,

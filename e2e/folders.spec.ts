@@ -33,3 +33,45 @@ test('Scan now scans again', async ({ page }) => {
   await expect(card.getByTestId('folder').first()).toBeVisible();
   expect(first).toBeTruthy();
 });
+
+test('a disc on the Host page opens its folders, and a subfolder opens in turn', async ({
+  page,
+}) => {
+  // Wait for the first scan, which the Disc folders page reads.
+  await expect(page.getByTestId('folders-card').getByTestId('folder').first()).toBeVisible({
+    timeout: 10_000,
+  });
+  await page.getByTestId('disk-card').getByTestId('disk-folders-link').first().click();
+  await expect(page).toHaveURL(/\/folders\?path=%2F&top=%2F$/);
+  await expect(page.getByTestId('folders-page-title')).toHaveText('Disc folders: /');
+  const names = await page.getByTestId('subfolder-name').allTextContents();
+  expect(names).toContain('srv/');
+  expect(names).not.toContain('proc/');
+
+  await page.getByRole('link', { name: 'srv/' }).click();
+  await expect(page.getByTestId('folders-page-title')).toHaveText('Disc folders: /srv');
+  const media = page.getByTestId('subfolder').filter({ hasText: 'media/' });
+  // Bars for the server's disc, the top-level folder, and the subfolder itself.
+  await expect(media.getByTestId('size-bar')).toHaveCount(3);
+  await expect(media.getByTestId('size-bar').nth(1)).toHaveAttribute('aria-label', /^Top level \//);
+
+  await page.getByRole('link', { name: 'media/' }).click();
+  await expect(page.getByTestId('subfolder-name').first()).toHaveText('films/');
+  await page.getByRole('link', { name: /Host/ }).first().click();
+  await expect(page.getByTestId('disk-card')).toBeVisible();
+});
+
+test('a Largest folders entry opens its subfolders', async ({ page }) => {
+  const card = page.getByTestId('folders-card');
+  await expect(card.getByTestId('folder').first()).toBeVisible({ timeout: 10_000 });
+  await expect(card.getByTestId('folders-pie')).toBeVisible();
+  await card.getByTestId('folder-link').first().click();
+  await expect(page.getByTestId('folders-page-title')).toHaveText('Disc folders: /srv/media/films');
+});
+
+test('the Memory card opens what is using the memory', async ({ page }) => {
+  await page.getByTestId('memory-what').click();
+  await expect(page).toHaveURL(/\/memory$/);
+  await expect(page.getByTestId('memory-page-title')).toBeVisible();
+  await expect(page.getByTestId('memory-part')).toHaveCount(5);
+});

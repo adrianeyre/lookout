@@ -59,3 +59,45 @@ export interface FolderScan {
 
 /** Where "Scan now" posts. */
 export const FOLDER_SCAN_PATH = '/api/folders/scan';
+
+/**
+ * Folder sizes the latest scan kept, for the Disc folders page: a folder at least
+ * FOLDER_TREE_MIN_BYTES, and at most FOLDER_TREE_MAX of the largest. Kept in memory only.
+ */
+export const FOLDER_TREE_MIN_BYTES = 1024 * 1024;
+export const FOLDER_TREE_MAX = 20_000;
+/** Subfolders listed under one folder, largest first; the rest are summed as "other". */
+export const FOLDER_TREE_CHILDREN = 100;
+
+/** Where the Disc folders page asks for one folder's subfolders, with `?path=`. */
+export const FOLDER_DETAIL_PATH = '/api/folders/detail';
+
+export interface FolderChild {
+  name: string;
+  /** The subfolder on the Host. */
+  path: string;
+  bytes: number;
+  /** True if the scan kept this subfolder's own subfolders, so it can be opened in turn. */
+  hasDetail: boolean;
+}
+
+export interface FolderDetail {
+  path: string;
+  /** Disc space it uses, counted like `du`. */
+  bytes: number;
+  /** The disc it is on: its mount point, device, size and space used. */
+  mountPoint: string;
+  device: string;
+  diskBytes: number;
+  diskUsedBytes: number;
+  /** Its subfolders the scan kept, largest first. */
+  children: FolderChild[];
+  /** Its files, and subfolders too small to keep, together. */
+  otherBytes: number;
+  /** Other discs mounted somewhere directly inside it, which its size leaves out. */
+  mounts: { path: string; usedBytes: number }[];
+  /** When the scan these sizes come from finished, and whether it was cut short. */
+  scannedAt: number | null;
+  partial: boolean;
+  unreadable: number;
+}

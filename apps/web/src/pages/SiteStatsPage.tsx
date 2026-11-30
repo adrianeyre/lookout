@@ -486,7 +486,7 @@ export function SizeCard({
           }))}
           starts={points.map((p) => p.start)}
           bucket="day"
-          label="Disk and Docker space per day, last 90 days"
+          label="Disc and Docker space per day, last 90 days"
           format={formatBytes}
           summary="average"
           testId="site-size-chart"
@@ -495,7 +495,7 @@ export function SizeCard({
     );
   }
   return (
-    <Card title="Disk and Docker space" testId="site-size">
+    <Card title="Disc and Docker space" testId="site-size">
       {subject && (
         <p className="muted" data-testid="site-size-subject">
           <bdi>{subject}</bdi>

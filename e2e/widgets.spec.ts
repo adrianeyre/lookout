@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_PORT, login, siteUrl } from './server.ts';
+import { showWholePage } from './whole-page.ts';
 
 const widget = (page: Page, id: string) => page.locator(`[data-widget="${id}"]`);
 const cell = (page: Page, id: string) =>
@@ -99,6 +100,7 @@ for (const path of [
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('menuitem', { name: 'Widgets' }).click();
     await expect(page.getByRole('menu', { name: 'Widgets' })).toBeVisible();
+    await showWholePage(page);
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
@@ -212,19 +214,20 @@ const rows = async (page: Page, id: string) =>
   Number(/span (\d+)/.exec((await cell(page, id)).row)![1]);
 
 test('a Widget made much taller can be made smaller again', async ({ page }) => {
-  const start = await rows(page, 'host.cpu');
-  await dragCorner(page, 'host.cpu', { x: 0, y: 600 });
-  const tall = await rows(page, 'host.cpu');
+  // Memory has Largest folders right under it, so it is drawn at the height it is given.
+  const start = await rows(page, 'host.memory');
+  await dragCorner(page, 'host.memory', { x: 0, y: 600 });
+  const tall = await rows(page, 'host.memory');
   expect(tall).toBeGreaterThan(start + 10);
 
-  await dragCorner(page, 'host.cpu', { x: 0, y: -500 });
-  const smaller = await rows(page, 'host.cpu');
+  await dragCorner(page, 'host.memory', { x: 0, y: -500 });
+  const smaller = await rows(page, 'host.memory');
   expect(smaller).toBeLessThan(tall - 8);
 
   // Even shorter than its content, which then scrolls inside it.
-  await dragCorner(page, 'host.cpu', { x: 0, y: -400 });
-  expect(await rows(page, 'host.cpu')).toBeLessThan(start);
-  const scrolls = await widget(page, 'host.cpu')
+  await dragCorner(page, 'host.memory', { x: 0, y: -400 });
+  expect(await rows(page, 'host.memory')).toBeLessThan(start);
+  const scrolls = await widget(page, 'host.memory')
     .locator('.widget__body')
     .evaluate((el) => el.scrollHeight > el.clientHeight);
   expect(scrolls).toBe(true);

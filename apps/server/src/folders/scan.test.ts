@@ -4,7 +4,14 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { DiskFilesystem } from '@lookout/shared';
 import { HostRoot } from '../host-root.ts';
-import { FolderScanner, SCAN_FAILED, ScanBudget, pickHeaviest, walkFilesystem } from './scan.ts';
+import {
+  FolderScanner,
+  FolderTree,
+  SCAN_FAILED,
+  ScanBudget,
+  pickHeaviest,
+  walkFilesystem,
+} from './scan.ts';
 
 const MiB = 1024 * 1024;
 const roots: string[] = [];
@@ -220,5 +227,82 @@ describe('FolderScanner', () => {
     const limited = await walkFilesystem(root, '/', { budget: new ScanBudget({ depth: 3 }) });
     expect(limited.partial).toBe(true);
     expect(limited.candidates.map((c) => c.path).join(' ')).not.toContain('/a/b/c/d');
+  });
+});
+
+describe('FolderTree', () => {
+  it('keeps folders of at least its minimum, with their largest subfolders', () => {
+    const tree = new FolderTree(10, 100);
+    tree.record('/a/small', 5, []);
+    tree.record('/a/big', 50, []);
+    tree.record('/a', 60, [
+      { path: 'big', bytes: 50 },
+      { path: 'small', bytes: 5 },
+    ]);
+    expect(tree.nodes.has('/a/small')).toBe(false);
+    expect(tree.nodes.get('/a')).toEqual({
+      bytes: 60,
+      children: [{ path: 'big', bytes: 50 }],
+      otherBytes: 10,
+    });
+  });
+
+  it('past twice its limit keeps only the largest, and raises its minimum', () => {
+    const tree = new FolderTree(1, 2);
+    for (const [folder, bytes] of [
+      ['/a', 5],
+      ['/b', 9],
+      ['/c', 7],
+      ['/d', 3],
+    ] as const) {
+      tree.record(folder, bytes, []);
+    }
+    expect([...tree.nodes.keys()].sort()).toEqual(['/b', '/c']);
+    expect(tree.min).toBe(7);
+    tree.record('/e', 6, []);
+    expect(tree.nodes.has('/e')).toBe(false);
+  });
+});
+
+describe('FolderScanner.folderDetail', () => {
+  it("gives a folder's subfolders from the latest scan, and which can be opened", async () => {
+    const root = await host({
+      'srv/media/films/a': 3 * MiB,
+      'srv/media/films/b': 2 * MiB,
+      'srv/media/music/c': 2 * MiB,
+      'srv/media/tiny/d': 1024,
+      'srv/data/e': 1024,
+    });
+    const disk: DiskFilesystem = {
+      mountPoint: '/',
+      device: '/dev/test',
+      fsType: 'ext4',
+      totalBytes: 100 * MiB,
+      usedBytes: 20 * MiB,
+      freeBytes: 80 * MiB,
+      usagePercent: 20,
+    };
+    const data = { ...disk, mountPoint: '/srv/data', usedBytes: 7 * MiB };
+    const folders = new FolderScanner({
+      hostRoot: new HostRoot(root),
+      disks: async () => [disk, data],
+      intervalHours: 0,
+      treeMinBytes: MiB,
+    });
+    expect(folders.folderDetail('/srv/media')).toBeNull();
+    folders.scanNow();
+    await folders.settled();
+    const detail = folders.folderDetail('/srv/media')!;
+    expect(detail).toMatchObject({ path: '/srv/media', mountPoint: '/', diskBytes: 100 * MiB });
+    expect(detail.children.map((c) => c.name)).toEqual(['films', 'music']);
+    expect(detail.children[0]!.hasDetail).toBe(true);
+    expect(detail.otherBytes).toBe(
+      detail.bytes - detail.children.reduce((sum, c) => sum + c.bytes, 0),
+    );
+    // A disc mounted inside a folder is listed apart, not counted in it.
+    expect(folders.folderDetail('/srv')!.mounts).toEqual([
+      { path: '/srv/data', usedBytes: 7 * MiB },
+    ]);
+    expect(folders.folderDetail('/srv/media/tiny')).toBeNull();
   });
 });

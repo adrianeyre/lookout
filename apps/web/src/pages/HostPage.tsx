@@ -26,6 +26,9 @@ import { useLiveEvent, useThresholds } from '../live.ts';
 import { PageGrid } from '../grid/PageGrid.tsx';
 import { BarChart } from '../components/Chart.tsx';
 import { useStatsOverview } from '../stats.ts';
+import { Link } from '../components/Link.tsx';
+import { PIE_SLICES, PieChart } from '../components/SizeCharts.tsx';
+import { PATHS, folderPath } from '../router.ts';
 import { MeasureNow } from './SiteStatsPage.tsx';
 
 function windowLabel(window: LiveWindowSnapshot | undefined): string {
@@ -96,7 +99,19 @@ export function MemoryCard({
   const level = thresholdLevel(memory.usagePercent, thresholds);
   const swapLevel = thresholdLevel(memory.swap?.usagePercent ?? null, thresholds);
   return (
-    <Card title="Memory" testId="memory-card">
+    <Card
+      title="Memory"
+      testId="memory-card"
+      actions={
+        <Link
+          href={PATHS.memory}
+          className="button button--quiet button--small"
+          testId="memory-what"
+        >
+          What is using it
+        </Link>
+      }
+    >
       <p className="headline">
         <span className="headline__value" data-testid="memory-percent">
           {formatPercent(memory.usagePercent)}
@@ -146,7 +161,7 @@ export function MemoryCard({
 export function DiskCard({ disks }: { disks: DiskFilesystem[] }) {
   const thresholds = useThresholds();
   return (
-    <Card title="Disk space" testId="disk-card">
+    <Card title="Disc space" testId="disk-card">
       {disks.length === 0 ? (
         <p className="muted">No filesystems found.</p>
       ) : (
@@ -157,7 +172,12 @@ export function DiskCard({ disks }: { disks: DiskFilesystem[] }) {
               <li key={disk.mountPoint} className="disks__item" data-testid="disk">
                 <div className="disks__head">
                   <span className="disks__mount" data-testid="disk-mount">
-                    {disk.mountPoint}
+                    <Link
+                      href={folderPath(disk.mountPoint, disk.mountPoint)}
+                      testId="disk-folders-link"
+                    >
+                      <bdi>{disk.mountPoint}</bdi>
+                    </Link>
                   </span>
                   <span className="disks__percent">
                     <LevelBadge level={level} testId="disk-level" />
@@ -202,7 +222,7 @@ function ThroughputLegend({ first, second }: { first: string; second: string }) 
 
 export function DiskIoCard({ diskIo, window }: { diskIo: DiskIo[]; window?: LiveWindowSnapshot }) {
   return (
-    <Card title="Disk I/O" testId="disk-io-card">
+    <Card title="Disc I/O" testId="disk-io-card">
       <dl className="stats stats--inline stats--headline">
         <Stat
           label="Read"
@@ -223,14 +243,14 @@ export function DiskIoCard({ diskIo, window }: { diskIo: DiskIo[]; window?: Live
               { values: window.points.map((p) => p.diskWriteBytesPerSecond), tone: 'secondary' },
             ]}
             capacity={window.capacity}
-            label={`Disk read and write throughput, ${windowLabel(window)}`}
+            label={`Disc read and write throughput, ${windowLabel(window)}`}
             testId="disk-io-sparkline"
           />
           <ThroughputLegend first="Read" second="Write" />
         </>
       )}
       {diskIo.length === 0 ? (
-        <p className="muted">No physical disks found.</p>
+        <p className="muted">No physical discs found.</p>
       ) : (
         <table className="rates">
           <thead>
@@ -351,7 +371,7 @@ export function NetworkCard({
   );
 }
 
-/** The Host's largest folders, by the disk space each uses, with when they were scanned. */
+/** The Host's largest folders, by the disc space each uses, with when they were scanned. */
 export function FoldersCard({ scan, now }: { scan: FolderScan | undefined; now: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -402,30 +422,47 @@ export function FoldersCard({ scan, now }: { scan: FolderScan | undefined; now: 
           {scan.folders.length === 0 ? (
             scan.state === 'done' && <p className="muted">No folders found.</p>
           ) : (
-            <ol className="disks folders">
-              {scan.folders.map((folder) => (
-                <li key={folder.path} className="disks__item" data-testid="folder">
-                  <div className="disks__head">
-                    <span className="disks__mount" data-testid="folder-path">
-                      <bdi>{folder.path}</bdi>
-                    </span>
-                    <span className="disks__percent">
-                      <span data-testid="folder-size">{formatBytes(folder.bytes)}</span>
-                    </span>
-                  </div>
-                  <Meter
-                    percent={folder.percentOfDisk}
-                    label={`${folder.path} uses ${formatPercent(folder.percentOfDisk)} of ${folder.mountPoint}`}
-                  />
-                  <div className="disks__detail muted">
-                    <span>
-                      {formatPercent(folder.percentOfDisk)} of <bdi>{folder.mountPoint}</bdi>
-                    </span>
-                    <span>{formatBytes(folder.diskBytes)} disk</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <div className="folders__body">
+              <PieChart
+                slices={pieSlices(scan.folders)}
+                label={`Share of the ${scan.folders.length} largest folders: ${scan.folders
+                  .map((f) => `${f.path} ${formatBytes(f.bytes)}`)
+                  .join(', ')}`}
+                testId="folders-pie"
+              />
+              <ol className="disks folders">
+                {scan.folders.map((folder, index) => (
+                  <li key={folder.path} className="disks__item" data-testid="folder">
+                    <div className="disks__head">
+                      <span className="disks__mount">
+                        <span
+                          className={`swatch pie__slice--${sliceClass(index, scan.folders.length)}`}
+                          aria-hidden="true"
+                        />
+                        <Link href={folderPath(folder.path, folder.path)} testId="folder-link">
+                          <span data-testid="folder-path">
+                            <bdi>{folder.path}</bdi>
+                          </span>
+                        </Link>
+                      </span>
+                      <span className="disks__percent">
+                        <span data-testid="folder-size">{formatBytes(folder.bytes)}</span>
+                      </span>
+                    </div>
+                    <Meter
+                      percent={folder.percentOfDisk}
+                      label={`${folder.path} uses ${formatPercent(folder.percentOfDisk)} of ${folder.mountPoint}`}
+                    />
+                    <div className="disks__detail muted">
+                      <span>
+                        {formatPercent(folder.percentOfDisk)} of <bdi>{folder.mountPoint}</bdi>
+                      </span>
+                      <span>{formatBytes(folder.diskBytes)} disc</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
           )}
           {scan.partial && (
             <p className="notice folders__note" data-testid="folders-partial">
@@ -446,6 +483,21 @@ export function FoldersCard({ scan, now }: { scan: FolderScan | undefined; now: 
       )}
     </Card>
   );
+}
+
+/** Which pie slice a folder is: its place, or "other" past the slices a pie can show. */
+export function sliceClass(index: number, count: number): string {
+  return count > PIE_SLICES && index >= PIE_SLICES - 1 ? 'other' : String(index + 1);
+}
+
+/** The Largest folders pie: the largest each a slice, the rest one "other" slice. */
+export function pieSlices(folders: readonly FolderScan['folders'][number][]) {
+  if (folders.length <= PIE_SLICES) {
+    return folders.map((f) => ({ key: f.path, value: f.bytes }));
+  }
+  const shown = folders.slice(0, PIE_SLICES - 1).map((f) => ({ key: f.path, value: f.bytes }));
+  const rest = folders.slice(PIE_SLICES - 1).reduce((sum, f) => sum + f.bytes, 0);
+  return [...shown, { key: 'other', value: rest, other: true }];
 }
 
 const DOCKER_PARTS = [
@@ -538,7 +590,7 @@ export function DockerDiskCard({
             }))}
             starts={points.map((p) => p.start)}
             bucket="day"
-            label="Docker disk usage per day, last 90 days"
+            label="Docker disc usage per day, last 90 days"
             format={formatBytes}
             summary="average"
             testId="docker-disk-chart"
@@ -552,7 +604,7 @@ export function DockerDiskCard({
     );
   }
   return (
-    <Card title="Docker disk" testId="docker-disk-card">
+    <Card title="Docker disc" testId="docker-disk-card">
       {body}
       {overview?.available && (
         <MeasureNow

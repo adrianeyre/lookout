@@ -7,7 +7,9 @@ import type { FastifyInstance } from 'fastify';
 import { createServer } from 'node:http';
 import type {
   ContainersSnapshot,
+  FolderDetail,
   FolderScan,
+  MemoryDetail,
   HostedSite,
   SiteCheck,
   SitesSnapshot,
@@ -96,6 +98,10 @@ describe('authentication', () => {
         '/api/sites/:id/check',
         '/api/folders',
         '/api/folders/scan',
+        '/api/folders/detail',
+        '/api/memory/detail',
+        '/folders',
+        '/memory',
         '/api/password',
       ]),
     );
@@ -1037,6 +1043,86 @@ describe('largest folders', () => {
     const { instance, cookie } = await startWithHost();
     const response = await scanNow(instance, cookie, 'https://evil.example');
     expect(response.statusCode).toBe(403);
+  });
+
+  it("gives a scanned folder's subfolders, largest first, and only what the scan kept", async () => {
+    const root = await makeHostRoot({
+      'proc/1/mounts': '/dev/sda1 / ext4 rw 0 0\n',
+      'srv/media/films/a.bin': 'a'.repeat(3 * 1024 * 1024),
+      'srv/media/music/b.bin': 'b'.repeat(2 * 1024 * 1024),
+      'srv/media/note.txt': 'tiny',
+    });
+    const instance = await start({
+      config: testConfig({ hostRoot: root }),
+      blockUnitProbe: async (_path, _blocks, bsize) => bsize,
+      startFolderScanner: false,
+    });
+    const cookie = await signIn(instance);
+    const detail = (folder: string) =>
+      instance.inject({
+        url: `/api/folders/detail?path=${encodeURIComponent(folder)}`,
+        headers: { cookie },
+      });
+    expect((await detail('/srv')).statusCode).toBe(404);
+    await scanNow(instance, cookie);
+    await finished(instance, cookie);
+
+    const media = await detail('/srv/media');
+    expect(media.statusCode).toBe(200);
+    const body = media.json<FolderDetail>();
+    expect(body).toMatchObject({ path: '/srv/media', mountPoint: '/', device: '/dev/sda1' });
+    expect(body.children.map((c) => [c.name, c.path, c.hasDetail])).toEqual([
+      ['films', '/srv/media/films', true],
+      ['music', '/srv/media/music', true],
+    ]);
+    expect(body.children[0]!.bytes).toBeGreaterThanOrEqual(3 * 1024 * 1024);
+    expect(body.bytes).toBeGreaterThanOrEqual(body.children[0]!.bytes + body.children[1]!.bytes);
+
+    // Only an exact path the scan kept: never a path read from the Host.
+    for (const folder of ['/srv/media/../media', 'srv/media', '/proc', '/etc', '']) {
+      expect((await detail(folder)).statusCode).toBe(404);
+    }
+    expect(
+      (await instance.inject({ url: '/api/folders/detail', headers: { cookie } })).statusCode,
+    ).toBe(404);
+  });
+});
+
+describe('memory detail', () => {
+  it('splits meminfo into parts and groups processes by program and Container', async () => {
+    const id = 'c'.repeat(64);
+    const root = await makeHostRoot({
+      'proc/meminfo': [
+        'MemTotal:        1000 kB',
+        'MemFree:          100 kB',
+        'MemAvailable:     500 kB',
+        'Buffers:           50 kB',
+        'Cached:           300 kB',
+        'Shmem:             40 kB',
+        'SReclaimable:      30 kB',
+        'AnonPages:        400 kB',
+        '',
+      ].join('\n'),
+      'proc/10/status': 'Name:\tpostgres\nVmRSS:\t     200 kB\n',
+      'proc/10/cgroup': `0::/system.slice/docker-${id}.scope\n`,
+      'proc/11/status': 'Name:\tpostgres\nVmRSS:\t     100 kB\n',
+      'proc/11/cgroup': `0::/system.slice/docker-${id}.scope\n`,
+      'proc/12/status': 'Name:\tsshd\nVmRSS:\t      20 kB\n',
+      'proc/12/cgroup': '0::/system.slice/ssh.service\n',
+      'proc/13/status': 'Name:\tkthreadd\n',
+    });
+    const instance = await start({ config: testConfig({ hostRoot: root }) });
+    const cookie = await signIn(instance);
+    const response = await instance.inject({ url: '/api/memory/detail', headers: { cookie } });
+    expect(response.statusCode).toBe(200);
+    const detail = response.json<MemoryDetail>();
+    expect(detail.totalBytes).toBe(1000 * 1024);
+    expect(detail.usedBytes).toBe(500 * 1024);
+    expect(detail.parts.reduce((sum, p) => sum + p.bytes, 0)).toBe(1000 * 1024);
+    expect(detail.processes).toEqual([
+      { name: 'postgres', container: id.slice(0, 12), count: 2, bytes: 300 * 1024 },
+      { name: 'sshd', container: null, count: 1, bytes: 20 * 1024 },
+    ]);
   });
 });
 

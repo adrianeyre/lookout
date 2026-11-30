@@ -11,7 +11,9 @@ import type {
   HostSample,
   LiveSettings,
   LiveWindowSnapshot,
+  FolderDetail,
   FolderScan,
+  MemoryDetail,
   HostedSite,
   LogLine,
   DockerVolume,
@@ -452,6 +454,76 @@ export const FOLDERS: FolderScan = {
   partial: false,
   error: null,
   nextAt: NOW + 4 * HOUR,
+};
+
+/** The Disc folders page for /srv/media, from the same scan. */
+export const FOLDER_DETAIL: FolderDetail = {
+  path: '/srv/media',
+  bytes: 2.45 * 1024 * GiB,
+  mountPoint: '/srv/media',
+  device: '/dev/sda1',
+  diskBytes: 3600 * GiB,
+  diskUsedBytes: 3010 * GiB,
+  children: [
+    ['films', 1.21 * 1024 * GiB, true],
+    ['photos', 820 * GiB, true],
+    ['music', 410 * GiB, true],
+    ['podcasts', 18.2 * GiB, true],
+    ['audiobooks', 6.4 * GiB, false],
+  ].map(([name, bytes, hasDetail]) => ({
+    name: name as string,
+    path: `/srv/media/${name as string}`,
+    bytes: bytes as number,
+    hasDetail: hasDetail as boolean,
+  })),
+  otherBytes: 1.3 * GiB,
+  mounts: [],
+  scannedAt: NOW - 2 * HOUR,
+  partial: false,
+  unreadable: 0,
+};
+
+/** The Memory page: what uses the Host's 16 GiB. */
+export const MEMORY_DETAIL: MemoryDetail = {
+  totalBytes: 16 * GiB,
+  usedBytes: 9.2 * GiB,
+  parts: [
+    {
+      key: 'apps',
+      name: 'Programs',
+      bytes: 7.6 * GiB,
+      description: 'Memory programs have asked for and are using.',
+    },
+    {
+      key: 'shared',
+      name: 'Shared memory',
+      bytes: 0.6 * GiB,
+      description: 'tmpfs files and memory programs share.',
+    },
+    {
+      key: 'cache',
+      name: 'Cache',
+      bytes: 5.1 * GiB,
+      description: 'Recently read files, given back as soon as programs need it.',
+    },
+    {
+      key: 'kernel',
+      name: 'Kernel',
+      bytes: 1.0 * GiB,
+      description: "The kernel's own memory, and what it does not break down.",
+    },
+    { key: 'free', name: 'Free', bytes: 1.7 * GiB, description: 'Not used for anything.' },
+  ],
+  processes: [
+    { name: 'postgres', container: 'photos-db-1', count: 14, bytes: 2.3 * GiB },
+    { name: 'node', container: 'photos-app-1', count: 3, bytes: 1.4 * GiB },
+    { name: 'llama-server', container: null, count: 1, bytes: 1.1 * GiB },
+    { name: 'dockerd', container: null, count: 1, bytes: 182 * MiB },
+    { name: 'nginx', container: 'proxy-1', count: 5, bytes: 96 * MiB },
+    { name: 'systemd-journal', container: null, count: 1, bytes: 64 * MiB },
+  ],
+  unreadable: 0,
+  readAt: NOW,
 };
 
 /** A fixed wobble from 0 to 1 for point `i`, so made-up series look lived-in but never change. */

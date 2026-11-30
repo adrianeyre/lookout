@@ -25,8 +25,12 @@ import { setImmediate as yieldToLoop } from 'node:timers/promises';
 import {
   FOLDER_COUNT,
   FOLDER_SCAN_LIMITS,
+  FOLDER_TREE_CHILDREN,
+  FOLDER_TREE_MAX,
+  FOLDER_TREE_MIN_BYTES,
   PRIVATE_FOLDERS,
   type DiskFilesystem,
+  type FolderDetail,
   type FolderScan,
   type FolderUsage,
 } from '@lookout/shared';
@@ -130,6 +134,68 @@ class Heaviest {
   }
 }
 
+export interface TreeNode {
+  bytes: number;
+  /** Its largest subfolders, largest first. */
+  children: Candidate[];
+  /** Its files and smaller subfolders. */
+  otherBytes: number;
+}
+
+/**
+ * The folder sizes a scan keeps for the Disc folders page: each folder of at least `min`
+ * bytes with its largest subfolders, and no more than `max` folders, the largest. Folders
+ * are recorded as the walk finishes them, deepest first; once twice `max` are held, only the
+ * largest `max` are kept and `min` rises to the smallest of them, so memory stays bounded.
+ */
+export class FolderTree {
+  readonly nodes = new Map<string, TreeNode>();
+  #min: number;
+  readonly #max: number;
+
+  constructor(min: number = FOLDER_TREE_MIN_BYTES, max: number = FOLDER_TREE_MAX) {
+    this.#min = min;
+    this.#max = max;
+  }
+
+  /** The smallest folder still worth recording. */
+  get min(): number {
+    return this.#min;
+  }
+
+  record(folder: string, bytes: number, children: readonly Candidate[]): void {
+    if (bytes < this.#min) return;
+    const kept = children
+      .filter((c) => c.bytes >= this.#min)
+      .sort((a, b) => b.bytes - a.bytes)
+      .slice(0, FOLDER_TREE_CHILDREN);
+    const listed = kept.reduce((sum, c) => sum + c.bytes, 0);
+    this.nodes.set(folder, { bytes, children: kept, otherBytes: Math.max(0, bytes - listed) });
+    if (this.nodes.size >= this.#max * 2) this.#prune();
+  }
+
+  /** Keeps only the largest `max` folders. */
+  finish(): this {
+    if (this.nodes.size > this.#max) this.#prune();
+    return this;
+  }
+
+  #prune() {
+    const largest = [...this.nodes].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, this.#max);
+    this.nodes.clear();
+    for (const [folder, node] of largest) this.nodes.set(folder, node);
+    this.#min = Math.max(this.#min, largest.at(-1)?.[1].bytes ?? 0);
+  }
+}
+
+/** The Host path of a folder's child. */
+const childPath = (parent: string, name: string) =>
+  parent === '/' ? `/${name}` : `${parent}/${name}`;
+
+/** True if `inner` is `outer` or inside it. */
+const isWithin = (inner: string, outer: string) =>
+  inner === outer || inner.startsWith(outer === '/' ? '/' : `${outer}/`);
+
 /** True if a Host path is one of PRIVATE_FOLDERS or inside one. */
 export function isPrivateFolder(hostPath: string): boolean {
   return PRIVATE_FOLDERS.some((p) => hostPath === p || hostPath.startsWith(`${p}/`));
@@ -169,6 +235,8 @@ export async function walkFilesystem(
      * (the default). Sizing one site's folder (Site Stats) walks all of it.
      */
     skipKernelFolders?: boolean;
+    /** Records every folder's size and largest subfolders, for the Disc folders page. */
+    tree?: FolderTree;
   } = {},
 ): Promise<WalkResult> {
   const skipKernel = options.skipKernelFolders ?? true;
@@ -200,6 +268,7 @@ export async function walkFilesystem(
     }
     let total = 0;
     let biggestChild = 0;
+    const subfolders: Candidate[] = [];
     try {
       // The directory opened must be the one lstat saw, not something swapped in since.
       const opened = await handle.stat();
@@ -220,7 +289,7 @@ export async function walkFilesystem(
           await yieldToLoop();
         }
         if (skipKernel && depth === 0 && SKIP_AT_ROOT.has(entry.name)) continue;
-        const childHost = host === '/' ? `/${entry.name}` : `${host}/${entry.name}`;
+        const childHost = childPath(host, entry.name);
         if (isPrivateFolder(childHost)) continue;
         const childReal = path.join(base, entry.name);
         let info;
@@ -241,6 +310,10 @@ export async function walkFilesystem(
           const size = blocks + (await visit(childReal, childHost, info, depth + 1));
           total += size;
           biggestChild = Math.max(biggestChild, size);
+          // As its own page shows it: its contents, not its own entry's block.
+          if (options.tree && size - blocks >= options.tree.min) {
+            subfolders.push({ path: entry.name, bytes: size - blocks });
+          }
           continue;
         }
         if (info.nlink > 1 && !info.isSymbolicLink()) {
@@ -256,7 +329,8 @@ export async function walkFilesystem(
     } finally {
       await handle.close();
     }
-    // A filesystem's root is the disk itself, which Disk space already shows.
+    options.tree?.record(host, total, subfolders);
+    // A filesystem's root is the disc itself, which Disc space already shows.
     if (depth > 0 && total > 0 && biggestChild < total * DOMINANT_CHILD) {
       heaviest.add({ path: host, bytes: total });
     }
@@ -277,6 +351,8 @@ export interface FolderScannerOptions {
   /** How long after startup the first scan starts. */
   firstDelayMs?: number;
   now?: () => number;
+  /** Overrides FOLDER_TREE_MIN_BYTES (tests). */
+  treeMinBytes?: number;
   /** Overrides FOLDER_SCAN_LIMITS (tests). */
   limits?: Partial<ScanLimits>;
   log?: { warn: (object: object, message: string) => void };
@@ -307,6 +383,9 @@ export class FolderScanner {
   #abort: AbortController | null = null;
   #running: Promise<void> | null = null;
   #lastSent = 0;
+  /** The latest finished scan's folder sizes, and the discs it walked. */
+  #tree = new FolderTree();
+  #disks: DiskFilesystem[] = [];
 
   constructor(options: FolderScannerOptions) {
     this.#options = options;
@@ -344,6 +423,46 @@ export class FolderScanner {
     return { result: 'started' };
   }
 
+  /**
+   * One folder's size and largest subfolders, from the latest finished scan, or null if the
+   * scan did not keep it (too small, private, never walked, or no scan yet). It only looks
+   * up what the scan kept: nothing is read from the Host.
+   */
+  folderDetail(folder: string): FolderDetail | null {
+    const node = this.#tree.nodes.get(folder);
+    if (!node) return null;
+    const disk = this.#disks
+      .filter((d) => isWithin(folder, d.mountPoint))
+      .sort((a, b) => b.mountPoint.length - a.mountPoint.length)[0];
+    if (!disk) return null;
+    const mounts = this.#disks
+      .filter((d) => d.mountPoint !== folder && path.posix.dirname(d.mountPoint) === folder)
+      .map((d) => ({ path: d.mountPoint, usedBytes: d.usedBytes }))
+      .sort((a, b) => b.usedBytes - a.usedBytes);
+    return {
+      path: folder,
+      bytes: node.bytes,
+      mountPoint: disk.mountPoint,
+      device: disk.device,
+      diskBytes: disk.totalBytes,
+      diskUsedBytes: disk.usedBytes,
+      children: node.children.map((c) => {
+        const child = childPath(folder, c.path);
+        return {
+          name: c.path,
+          path: child,
+          bytes: c.bytes,
+          hasDetail: this.#tree.nodes.has(child),
+        };
+      }),
+      otherBytes: node.otherBytes,
+      mounts,
+      scannedAt: this.#scan.finishedAt,
+      partial: this.#scan.partial,
+      unreadable: this.#scan.unreadable,
+    };
+  }
+
   /** Waits for the scan running now, if any (for tests). */
   async settled(): Promise<void> {
     await this.#running;
@@ -379,6 +498,8 @@ export class FolderScanner {
       const disks = await this.#options.disks();
       const candidates: (Candidate & { disk: DiskFilesystem })[] = [];
       const budget = new ScanBudget(this.#options.limits, this.#now);
+      const tree = new FolderTree(this.#options.treeMinBytes);
+      const walkedDisks: DiskFilesystem[] = [];
       let walked = 0;
       let unreadable = 0;
       let progress = 0;
@@ -402,8 +523,10 @@ export class FolderScanner {
         const result = await walkFilesystem(real, disk.mountPoint, {
           signal: abort.signal,
           budget,
+          tree,
           onFolder: () => this.#set({ walked: ++progress }, false),
         });
+        walkedDisks.push(disk);
         walked += result.walked;
         unreadable += result.unreadable;
         candidates.push(...result.candidates.map((c) => ({ ...c, disk })));
@@ -420,6 +543,8 @@ export class FolderScanner {
           percentOfDisk: disk.totalBytes > 0 ? Math.min(100, (bytes / disk.totalBytes) * 100) : 0,
         };
       });
+      this.#tree = tree.finish();
+      this.#disks = walkedDisks;
       this.#set({
         state: 'done',
         folders,

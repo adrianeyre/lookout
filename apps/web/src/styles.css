@@ -2549,6 +2549,293 @@ code {
   font-size: 0.85rem;
 }
 
+/* Largest folders' pie, and the swatches that key it. Slice colours are categorical; the
+   gaps between slices are the card's own colour, so neighbours never run together. */
+:root {
+  --color-cat-1: #0b6b70;
+  --color-cat-2: #8250df;
+  --color-cat-3: #b35900;
+  --color-cat-4: #1f6feb;
+  --color-cat-5: #bf3989;
+  --color-cat-6: #1a7f37;
+  --color-cat-other: #8c959f;
+}
+
+:root[data-mode='dark'] {
+  --color-cat-1: #3fb8bd;
+  --color-cat-2: #c297ff;
+  --color-cat-3: #f0b429;
+  --color-cat-4: #58a6ff;
+  --color-cat-5: #ff80c8;
+  --color-cat-6: #3fb950;
+  --color-cat-other: #6e7681;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode='light']) {
+    --color-cat-1: #3fb8bd;
+    --color-cat-2: #c297ff;
+    --color-cat-3: #f0b429;
+    --color-cat-4: #58a6ff;
+    --color-cat-5: #ff80c8;
+    --color-cat-6: #3fb950;
+    --color-cat-other: #6e7681;
+  }
+}
+
+.folders__body {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (max-width: 40rem) {
+  .folders__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .folders__body .pie {
+    max-inline-size: 12rem;
+    justify-self: center;
+  }
+}
+
+.folders__body .folders {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
+.pie {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.pie__slice {
+  stroke: var(--color-surface);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.pie__slice--1 {
+  fill: var(--color-cat-1);
+  background: var(--color-cat-1);
+}
+.pie__slice--2 {
+  fill: var(--color-cat-2);
+  background: var(--color-cat-2);
+}
+.pie__slice--3 {
+  fill: var(--color-cat-3);
+  background: var(--color-cat-3);
+}
+.pie__slice--4 {
+  fill: var(--color-cat-4);
+  background: var(--color-cat-4);
+}
+.pie__slice--5 {
+  fill: var(--color-cat-5);
+  background: var(--color-cat-5);
+}
+.pie__slice--6 {
+  fill: var(--color-cat-6);
+  background: var(--color-cat-6);
+}
+.pie__slice--other {
+  fill: var(--color-cat-other);
+  background: var(--color-cat-other);
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  inline-size: 10px;
+  block-size: 10px;
+  margin-inline-end: var(--space-2);
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+
+/* Folder links in lists are tap targets of at least 24px (WCAG 2.2 target size). */
+.disks__mount a,
+.subfolders a,
+.crumbs a {
+  display: inline-block;
+  min-block-size: 24px;
+  line-height: 24px;
+}
+
+/* The Disc folders and Memory pages */
+.folders-page__head {
+  margin-block-end: var(--space-4);
+}
+
+.folders-page__title {
+  margin-block-end: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.folders-page__head + .crumbs,
+.crumbs + .card,
+.folders-page__head + .card,
+.card + .card {
+  margin-block-start: var(--space-4);
+}
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.crumbs li + li::before {
+  content: '›';
+  margin-inline-end: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.subfolders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+  gap: var(--space-4) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subfolders__item {
+  min-inline-size: 0;
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--color-border);
+}
+
+.subfolders__mounts {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.size-bars {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.size-bars__row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(4rem, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.size-bars__label {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.size-bars__track {
+  display: block;
+  block-size: 10px;
+  border-radius: 999px;
+  background: var(--color-meter-track);
+  overflow: hidden;
+}
+
+.size-bars__fill {
+  display: block;
+  block-size: 100%;
+  border-radius: 999px;
+}
+
+.size-bars__row--total .size-bars__fill {
+  background: var(--color-cat-other);
+}
+
+.size-bars__row--parent .size-bars__fill {
+  background: var(--color-series-2);
+}
+
+.size-bars__row--self .size-bars__fill {
+  background: var(--color-meter);
+}
+
+.size-bars__row--self .size-bars__label {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.size-bars__value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stack-bar {
+  display: flex;
+  block-size: 16px;
+  margin-block: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-meter-track);
+  overflow: hidden;
+}
+
+.stack-bar__part {
+  display: block;
+  block-size: 100%;
+}
+
+.stack-bar__part + .stack-bar__part {
+  border-inline-start: 2px solid var(--color-surface);
+}
+
+.stack-bar__part--apps {
+  background: var(--color-cat-1);
+}
+.stack-bar__part--shared {
+  background: var(--color-cat-2);
+}
+.stack-bar__part--cache {
+  background: var(--color-cat-4);
+}
+.stack-bar__part--kernel {
+  background: var(--color-cat-3);
+}
+.stack-bar__part--free {
+  background: var(--color-meter-track);
+}
+
+.rates.memory-parts th:first-child {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+
+.rates.memory-parts td {
+  padding-inline-start: var(--space-3);
+  white-space: nowrap;
+}
+
+.memory-parts__about {
+  display: block;
+  margin-inline-start: calc(10px + var(--space-2));
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.memory-process__where {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
 /* Charts (Site Stats, Docker disk): plain SVG, coloured by the series tokens. */
 .chart {
   margin: var(--space-3) 0 0;

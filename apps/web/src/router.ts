@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react';
 
 export type Route =
   | { name: 'host' }
+  | { name: 'folders'; path: string; top: string | null }
+  | { name: 'memory' }
   | { name: 'containers' }
   | { name: 'container'; id: string }
   | { name: 'websites' }
@@ -13,6 +15,7 @@ export type PageName = Route['name'];
 
 export const PATHS = {
   host: '/',
+  memory: '/memory',
   containers: '/containers',
   websites: '/websites',
   settings: '/settings',
@@ -29,9 +32,29 @@ export function sitePath(id: string): string {
   return `/websites/${encodeURIComponent(id)}`;
 }
 
-export function routeFor(pathname: string): Route | null {
+/**
+ * The Disc folders page of one folder on the Host. `top` is the folder the reader started
+ * from on the Host page, which each subfolder is compared with as they go deeper.
+ */
+export function folderPath(path: string, top: string | null = null): string {
+  const query = new URLSearchParams({ path });
+  if (top !== null) query.set('top', top);
+  return `/folders?${query.toString()}`;
+}
+
+/** The page for a location: a path, and for the Disc folders page its query. */
+export function routeFor(location: string): Route | null {
+  const [pathname = '', search = ''] = location.split('?', 2);
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return { name: 'host' };
+  if (path === '/memory') return { name: 'memory' };
+  if (path === '/folders') {
+    const query = new URLSearchParams(search);
+    const folder = query.get('path');
+    if (folder === null || !folder.startsWith('/')) return null;
+    const top = query.get('top');
+    return { name: 'folders', path: folder, top: top?.startsWith('/') ? top : null };
+  }
   if (path === '/containers') return { name: 'containers' };
   if (path === '/websites') return { name: 'websites' };
   if (path === '/settings') return { name: 'settings' };
@@ -71,9 +94,14 @@ export function usePathname(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
 }
 
+/** The path and query, so a page that differs only by its query is a new page. */
+export function useLocation(): string {
+  return useSyncExternalStore(subscribe, () => window.location.pathname + window.location.search);
+}
+
 /** Client-side navigation between the SPA's pages, without a reload. */
 export function navigate(path: string): void {
-  if (path === window.location.pathname) return;
+  if (path === window.location.pathname + window.location.search) return;
   window.history.pushState(null, '', path);
   window.scrollTo(0, 0);
   notify();

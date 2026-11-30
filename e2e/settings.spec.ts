@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { login } from './server.ts';
+import { showWholePage } from './whole-page.ts';
 
 const MODES = ['Light', 'Dark'] as const;
 const THEMES = ['Teal', 'Ocean', 'Violet', 'Rose', 'Forest', 'Slate'] as const;
@@ -60,6 +61,7 @@ for (const mode of MODES) {
         if (path !== '/settings') await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
         if (path === '/') await expect(page.getByTestId('memory-card')).toBeVisible();
+        await showWholePage(page);
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze();

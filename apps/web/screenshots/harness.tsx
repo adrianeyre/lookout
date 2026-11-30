@@ -3,7 +3,7 @@
  * screenshots (PRD WEB-6). There is no server behind it: the live stream, the page-scoped
  * streams and the API are all answered here, so it cannot show a real Host or Container.
  *
- * Open /screenshots/index.html?page=host|containers|detail|websites|site|settings under Vite (`pnpm screenshots`
+ * Open /screenshots/index.html?page=host|folders|memory|containers|detail|websites|site|settings under Vite (`pnpm screenshots`
  * does this).
  */
 import { StrictMode, useState } from 'react';
@@ -12,7 +12,9 @@ import { Layout } from '../src/components/Layout.tsx';
 import { EventSourceContext, LiveClient, LiveContext } from '../src/live.ts';
 import { ContainerDetailPage } from '../src/pages/ContainerDetailPage.tsx';
 import { ContainersPage } from '../src/pages/ContainersPage.tsx';
+import { FoldersPage } from '../src/pages/FoldersPage.tsx';
 import { HostPage } from '../src/pages/HostPage.tsx';
+import { MemoryPage } from '../src/pages/MemoryPage.tsx';
 import { SettingsPage } from '../src/pages/SettingsPage.tsx';
 import { SiteStatsPage } from '../src/pages/SiteStatsPage.tsx';
 import { WebsitesPage } from '../src/pages/WebsitesPage.tsx';
@@ -21,8 +23,10 @@ import {
   DETAIL,
   DETAIL_ID,
   FOLDERS,
+  FOLDER_DETAIL,
   HOST,
   LOGS,
+  MEMORY_DETAIL,
   SETTINGS,
   SITES,
   SNAPSHOT,
@@ -89,6 +93,11 @@ window.fetch = async (input) => {
   if (url === `/api/containers/${DETAIL_ID}`) return json(DETAIL);
   if (url === '/api/stats') return json(STATS_OVERVIEW);
   if (url === '/api/volumes') return json(VOLUMES);
+  if (url === '/api/memory/detail') return json(MEMORY_DETAIL);
+  if (url.startsWith('/api/folders/detail?')) {
+    const folder = new URLSearchParams(url.split('?')[1]).get('path');
+    if (folder === FOLDER_DETAIL.path) return json(FOLDER_DETAIL);
+  }
   const stats = /^\/api\/stats\/sites\/([^?]+)\?range=(24h|7d|30d|90d)$/.exec(url);
   if (stats && stats[1] === STATS_SITE_ID) return json(siteStats(stats[2] as '24h'));
   return new Response(JSON.stringify({ error: 'Not available in the screenshot harness' }), {
@@ -96,9 +105,12 @@ window.fetch = async (input) => {
   });
 };
 
-type HarnessPage = 'host' | 'containers' | 'detail' | 'websites' | 'site' | 'settings';
+type HarnessPage =
+  'host' | 'folders' | 'memory' | 'containers' | 'detail' | 'websites' | 'site' | 'settings';
 const PAGES: readonly HarnessPage[] = [
   'host',
+  'folders',
+  'memory',
   'containers',
   'detail',
   'websites',
@@ -117,6 +129,8 @@ function Harness({ page }: { page: HarnessPage }) {
       <EventSourceContext.Provider value={createEventSource}>
         <Layout page={page === 'detail' ? 'container' : page}>
           {page === 'host' && <HostPage />}
+          {page === 'folders' && <FoldersPage path={FOLDER_DETAIL.path} top={FOLDER_DETAIL.path} />}
+          {page === 'memory' && <MemoryPage />}
           {page === 'containers' && <ContainersPage />}
           {page === 'detail' && <ContainerDetailPage id={DETAIL_ID} />}
           {page === 'websites' && <WebsitesPage />}
