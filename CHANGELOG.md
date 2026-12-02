@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/adrianeyre/lookout/compare/v1.5.1...v1.5.2) (2026-12-02)
+
+### Bug Fixes
+
+* **image:** label each platform's Image with its release version, not "main" ([c5abea8](https://github.com/adrianeyre/lookout/commit/c5abea8fa9ec29781a54fefc1b15642cadca3ef6)), references [#21](https://github.com/adrianeyre/lookout/issues/21)
+* **web:** keep dimmed text readable when a chart part is highlighted ([c67dc79](https://github.com/adrianeyre/lookout/commit/c67dc79c688fca7090a59aea77134f016c98f8e7))
+
 ## [1.5.1](https://github.com/adrianeyre/lookout/compare/v1.5.0...v1.5.1) (2026-12-02)
 
 ### Bug Fixes
