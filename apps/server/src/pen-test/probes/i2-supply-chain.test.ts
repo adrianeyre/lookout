@@ -139,6 +139,10 @@ describe('I2: the workflows (sound, pinned)', () => {
     for (const job of ['edge', 'gate']) {
       expect(releaseJobs.get(job)).toMatch(/github\.event\.workflow_run\.event == 'push'/);
       expect(releaseJobs.get(job)).toMatch(/workflow_run\.conclusion == 'success'/);
+      // The by-hand trigger releases only from main.
+      expect(releaseJobs.get(job)).toMatch(
+        /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/,
+      );
     }
     // semantic-release runs only once the gate has, which carries the conditions above.
     expect(releaseJobs.get('release')).toMatch(/needs: gate/);
