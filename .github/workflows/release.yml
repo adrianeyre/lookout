@@ -8,6 +8,9 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  # By hand, from main only, for when GitHub drops CI's completed event and no Release
+  # starts (as it did for #22). It releases main's head, so run it once CI has passed there.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,8 +24,9 @@ jobs:
   edge:
     name: Publish :edge
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push')
     permissions:
       contents: read
       packages: write
@@ -30,7 +34,7 @@ jobs:
       attestations: write
     uses: ./.github/workflows/image.yml
     with:
-      ref: ${{ github.event.workflow_run.head_sha }}
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
   # The pen-test release gate (docs/product-requirements-document/pen-testing.md#the-gate):
   # no versioned release while a round's tracking issue is open, or while an open
@@ -39,8 +43,9 @@ jobs:
   gate:
     name: Pen-test release gate
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push'
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -50,7 +55,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -81,7 +86,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
           # semantic-release pushes with GITHUB_TOKEN below.
           persist-credentials: false
