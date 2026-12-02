@@ -1,5 +1,15 @@
 # Lookout
 
+[![CI](https://github.com/adrianeyre/lookout/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/adrianeyre/lookout/actions/workflows/ci.yml?query=branch%3Amain)
+[![Coverage](https://codecov.io/gh/adrianeyre/lookout/graph/badge.svg?branch=main)](https://codecov.io/gh/adrianeyre/lookout)
+[![Release](https://github.com/adrianeyre/lookout/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/adrianeyre/lookout/actions/workflows/release.yml)
+[![Pages](https://github.com/adrianeyre/lookout/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/adrianeyre/lookout/actions/workflows/pages.yml)
+[![Latest release](https://img.shields.io/github/v/release/adrianeyre/lookout?sort=semver)](https://github.com/adrianeyre/lookout/releases/latest)
+[![Node](https://img.shields.io/badge/node-%3E%3D26-339933?logo=node.js&logoColor=white)](package.json)
+[![pnpm](https://img.shields.io/badge/pnpm-%3E%3D12-F69220?logo=pnpm&logoColor=white)](package.json)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-FE5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+[![semantic-release](https://img.shields.io/badge/semantic--release-conventionalcommits-e10079?logo=semantic-release)](https://github.com/semantic-release/semantic-release)
+
 A lightweight, self-hosted dashboard for the health of your Linux server and the Docker containers running on it.
 
 <picture>

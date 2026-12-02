@@ -115,7 +115,9 @@ const warnsAboutBind = ({ lines }: Startup) =>
 /** Addresses ADR-0008 and the README say never to bind: every interface, or a public one. */
 const EXPOSED = ['0.0.0.0', '::', '203.0.113.7'];
 
-describe('I1 H10: binding every interface, or a public address', () => {
+// Each test starts main.ts in a child process, which takes longer than Vitest's default 5s
+// when the whole suite runs at once with coverage.
+describe('I1 H10: binding every interface, or a public address', { timeout: 20_000 }, () => {
   for (const address of EXPOSED) {
     it(`warns or refuses at start when LOOKOUT_BIND_ADDRESS is ${address}`, async () => {
       expect(warnsAboutBind(await startLookout(address))).toBe(true);

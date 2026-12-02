@@ -82,14 +82,21 @@ describe('I2: the workflows (sound, pinned)', () => {
     }
   });
 
-  it('grants packages: write to the Image job and its two callers only', () => {
+  it('grants packages: write to the Image jobs and their two callers only', () => {
     const granted: string[] = [];
     for (const { file, text } of workflows) {
       for (const [name, block] of jobs(text)) {
         if (/packages: write/.test(block)) granted.push(`${file}:${name}`);
       }
     }
-    expect(granted.sort()).toEqual(['image.yml:publish', 'release.yml:edge', 'release.yml:image']);
+    // build pushes each platform by digest; publish tags them and signs. Only publish holds
+    // id-token or attestations write (below).
+    expect(granted.sort()).toEqual([
+      'image.yml:build',
+      'image.yml:publish',
+      'release.yml:edge',
+      'release.yml:image',
+    ]);
     // The callers only hand the grant to the reusable Image workflow; they run no steps.
     const release = jobs(workflows.find((w) => w.file === 'release.yml')!.text);
     for (const caller of ['edge', 'image']) {
@@ -133,7 +140,9 @@ describe('I2: the workflows (sound, pinned)', () => {
       expect(releaseJobs.get(job)).toMatch(/github\.event\.workflow_run\.event == 'push'/);
       expect(releaseJobs.get(job)).toMatch(/workflow_run\.conclusion == 'success'/);
     }
-    expect(releaseJobs.get('release')).toMatch(/needs: \[edge, gate\]/);
+    // semantic-release runs only once the gate has, which carries the conditions above.
+    expect(releaseJobs.get('release')).toMatch(/needs: gate/);
+    expect(releaseJobs.get('image')).toMatch(/needs: \[release, edge\]/);
   });
 
   it("writes the Image job's build cache only from main: image.yml is never triggered by a pull request", () => {

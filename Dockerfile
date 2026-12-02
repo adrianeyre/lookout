@@ -4,8 +4,8 @@
 # Node and pnpm versions match the pins in package.json. The base image is pinned by tag
 # and digest in both FROM lines, and Dependabot keeps them up to date.
 
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS pnpm
-RUN npm install --global pnpm@12.23.0 && npm cache clean --force
+FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS pnpm
+RUN npm install --global pnpm@12.25.1 && npm cache clean --force
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/
@@ -32,7 +32,7 @@ RUN if [ -n "$LOOKOUT_VERSION" ]; then export VITE_LOOKOUT_VERSION="$LOOKOUT_VER
 FROM pnpm AS prod-deps
 RUN pnpm install --frozen-lockfile --prod --filter @lookout/server...
 
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime
+FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS runtime
 ARG LOOKOUT_VERSION=""
 LABEL org.opencontainers.image.title="Lookout" \
   org.opencontainers.image.description="A lightweight, self-hosted dashboard for a Linux Host and its Docker Containers." \
