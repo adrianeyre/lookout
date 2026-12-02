@@ -2578,12 +2578,14 @@ code {
 }
 
 /* Linked highlighting (highlight.tsx): what is pointed at stands out, everything else in
-   its group steps back. Text keeps enough contrast to read while dimmed. */
-.hl,
+   its group steps back. In text (.hl) only the graphics fade; the text turns muted, never
+   faded, so it keeps every theme's AA contrast while dimmed. */
 .pie__slice,
 .chart__series,
 .chart__bar,
-.stack-bar__part {
+.stack-bar__part,
+.hl :is(.swatch, .meter, .size-bars__track),
+.legend__item.hl::before {
   transition: opacity 120ms ease;
 }
 
@@ -2603,7 +2605,12 @@ code {
 }
 
 .hl[data-highlight='off'] {
-  opacity: 0.55;
+  color: var(--color-text-muted);
+}
+
+.hl[data-highlight='off'] :is(.swatch, .meter, .size-bars__track),
+.legend__item.hl[data-highlight='off']::before {
+  opacity: 0.35;
 }
 
 .hl[data-highlight='on'] {
