@@ -13,7 +13,10 @@ COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
 
 FROM pnpm AS build
-RUN pnpm install --frozen-lockfile
+# --no-runtime: the base image already provides Node, so skip the Node that
+# devEngines.runtime would download. There is no linux/arm64 musl build of every Node
+# release (none for 26.14.0), so on Alpine arm64 that download cannot be resolved.
+RUN pnpm install --frozen-lockfile --no-runtime
 COPY tsconfig.base.json ./
 # Built into the dashboard's footer as its Changelog.
 COPY CHANGELOG.md ./
@@ -30,7 +33,7 @@ RUN if [ -n "$LOOKOUT_VERSION" ]; then export VITE_LOOKOUT_VERSION="$LOOKOUT_VER
   && pnpm --filter @lookout/web build
 
 FROM pnpm AS prod-deps
-RUN pnpm install --frozen-lockfile --prod --filter @lookout/server...
+RUN pnpm install --frozen-lockfile --no-runtime --prod --filter @lookout/server...
 
 FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS runtime
 ARG LOOKOUT_VERSION=""
