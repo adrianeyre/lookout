@@ -665,5 +665,7 @@ describe('X1: the Largest folders scan', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  });
+    // 1,000 file writes and links: as R1's hard-link probes, more than the default 5s when
+    // the whole suite runs at once with coverage.
+  }, 60_000);
 });

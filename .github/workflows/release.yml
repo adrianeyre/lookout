@@ -1,5 +1,5 @@
-# After CI passes on main: publish :edge, then let semantic-release decide whether the
-# merged commits make a release (PRD §8). A release gets a vX.Y.Z tag, a GitHub Release,
+# After CI passes on main: publish :edge and, side by side with it, let semantic-release
+# decide whether the merged commits make a release (PRD §8). A release gets a vX.Y.Z tag, a GitHub Release,
 # a CHANGELOG.md entry and the :X.Y.Z, :X.Y and :latest Images.
 name: Release
 
@@ -52,7 +52,7 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
       - name: Fail while the pen-test round or a high or critical finding is open
@@ -63,9 +63,10 @@ jobs:
           PEN_TEST_TRACKING_ISSUE: ''
         run: node scripts/release-gate.ts
 
+  # Waits for the gate but not for :edge, so the two run side by side.
   release:
     name: semantic-release
-    needs: [edge, gate]
+    needs: gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -85,7 +86,7 @@ jobs:
           # semantic-release pushes with GITHUB_TOKEN below.
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
           cache: pnpm
@@ -108,9 +109,11 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # After :edge too: the same commit's :sha-<short> tag then ends on the release Image, and
+  # the release build starts from the build cache :edge just filled.
   image:
     name: Publish the release Images
-    needs: release
+    needs: [release, edge]
     if: needs.release.outputs.published == 'true'
     permissions:
       contents: read

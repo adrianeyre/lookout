@@ -1,6 +1,10 @@
 # Builds the multi-arch Image and pushes it to GHCR (PRD §8, ADR-0003). Called by
 # release.yml: once for :edge on every merge to main, and once more for a versioned
 # release. The Host only ever pulls these; nothing is compiled on it.
+#
+# Each platform builds on its own native runner (amd64 on ubuntu-latest, arm64 on
+# ubuntu-24.04-arm), side by side and with no QEMU emulation, and pushes by digest alone.
+# `Publish` then joins the two into one multi-arch index under the tags, and signs it.
 name: Image
 
 on:
@@ -20,24 +24,25 @@ permissions:
   contents: read
 
 jobs:
-  publish:
-    name: Build and push linux/amd64 + linux/arm64
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    # The only job in the repo that can write packages, or sign anything (#126).
+  build:
+    name: Build linux/${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
     permissions:
       contents: read
       packages: write
-      # Signs the provenance attestation through Sigstore (OIDC), and stores it.
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Image name
@@ -57,7 +62,87 @@ jobs:
             echo "version=edge (${REF:0:7})" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Tags and OCI labels
+      - name: OCI labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          labels: |
+            org.opencontainers.image.title=Lookout
+            org.opencontainers.image.revision=${{ inputs.ref }}
+            org.opencontainers.image.url=https://lookout.adrianeyre.co.uk
+          annotations: |
+            org.opencontainers.image.revision=${{ inputs.ref }}
+        env:
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push by digest
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          outputs: type=image,name=${{ steps.image.outputs.name }},push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            LOOKOUT_VERSION=${{ steps.footer.outputs.version }}
+          # SLSA provenance and an SPDX SBOM, attached to the Image in the registry.
+          provenance: mode=max
+          sbom: true
+          # One cache per platform, so the two builds never overwrite each other's.
+          cache-from: type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,scope=image-${{ matrix.arch }},mode=max
+
+      - name: Export the digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # release.yml calls this workflow twice in one run (:edge and a release), so the
+          # name carries which.
+          name: digests-${{ inputs.version || 'edge' }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish linux/amd64 + linux/arm64
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # With build above, the only jobs in the repo that can write packages; this one alone
+    # signs anything (#126).
+    permissions:
+      contents: read
+      packages: write
+      # Signs the provenance attestation through Sigstore (OIDC), and stores it.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-${{ inputs.version || 'edge' }}-*
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/lookout" >> "$GITHUB_OUTPUT"
+
+      - name: Tags and annotations
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
@@ -70,15 +155,11 @@ jobs:
             type=raw,value=latest,enable=${{ inputs.version != '' }}
             type=sha,format=short,prefix=sha-
           flavor: latest=false
-          labels: |
-            org.opencontainers.image.title=Lookout
-            org.opencontainers.image.revision=${{ inputs.ref }}
-            org.opencontainers.image.url=https://lookout.adrianeyre.co.uk
           annotations: |
             org.opencontainers.image.revision=${{ inputs.ref }}
         env:
           DOCKER_METADATA_SHORT_SHA_LENGTH: 7
-          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: index
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -86,23 +167,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
+      - name: Join the platforms under the tags
         id: push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          annotations: ${{ steps.meta.outputs.annotations }}
-          build-args: |
-            LOOKOUT_VERSION=${{ steps.footer.outputs.version }}
-          # SLSA provenance and an SPDX SBOM, attached to the Image in the registry.
-          provenance: mode=max
-          sbom: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+        working-directory: ${{ runner.temp }}/digests
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          args=()
+          while IFS= read -r tag; do args+=(--tag "$tag"); done \
+            < <(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          while IFS= read -r annotation; do args+=(--annotation "$annotation"); done \
+            < <(jq -r '.annotations[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          for digest in *; do args+=("$IMAGE@sha256:$digest"); done
+          docker buildx imagetools create "${args[@]}"
+          first_tag=$(jq -r '.tags[0]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          digest=$(docker buildx imagetools inspect "$first_tag" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Attest the Image's provenance
         # A signed SLSA provenance attestation for the pushed digest, stored with the Image, so

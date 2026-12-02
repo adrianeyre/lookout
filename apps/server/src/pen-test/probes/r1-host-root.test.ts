@@ -25,11 +25,12 @@ const REPO = fileURLToPath(new URL('../../../../../', import.meta.url));
 
 const temps: string[] = [];
 let probe: ProbeApp | undefined;
+// The hard-link probes leave thousands of files to remove: the same 60s as their tests.
 afterEach(async () => {
   await probe?.close();
   probe = undefined;
   for (const dir of temps.splice(0)) await rm(dir, { recursive: true, force: true });
-});
+}, 60_000);
 
 async function tempDir(prefix: string): Promise<string> {
   // realpath: on macOS tmpdir() is itself reached through a link (/var → /private/var).

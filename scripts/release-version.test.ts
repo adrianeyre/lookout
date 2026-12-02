@@ -9,7 +9,7 @@ const PACKAGE = `{
   "version": "1.0.0",
   "private": true,
   "devEngines": {
-    "packageManager": { "name": "pnpm", "version": "12.23.0", "onFail": "error" }
+    "packageManager": { "name": "pnpm", "version": "12.25.1", "onFail": "error" }
   }
 }
 `;
