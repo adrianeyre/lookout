@@ -67,11 +67,15 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.image.outputs.name }}
+          # This job sets no tags, so metadata-action would take the version from the git
+          # ref (`main`); name it here, as Publish's tags do: X.Y.Z for a release, else edge.
           labels: |
             org.opencontainers.image.title=Lookout
+            org.opencontainers.image.version=${{ inputs.version || 'edge' }}
             org.opencontainers.image.revision=${{ inputs.ref }}
             org.opencontainers.image.url=https://lookout.adrianeyre.co.uk
           annotations: |
+            org.opencontainers.image.version=${{ inputs.version || 'edge' }}
             org.opencontainers.image.revision=${{ inputs.ref }}
         env:
           DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest
