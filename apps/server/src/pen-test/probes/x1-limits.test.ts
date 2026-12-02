@@ -325,9 +325,15 @@ describe('X1 H9: masking a long label blocks the event loop', () => {
     ];
     for (const value of worst) {
       expect(value.length).toBeLessThanOrEqual(8 * KIB);
-      const started = performance.now();
-      looksSecretValue(value);
-      expect(performance.now() - started).toBeLessThan(10);
+      // The best of five runs: one run can be held up by GC or a busy runner (10.1 ms once in
+      // CI, under coverage), while a non-linear check would be slow in every run.
+      let best = Infinity;
+      for (let run = 0; run < 5; run++) {
+        const started = performance.now();
+        looksSecretValue(value);
+        best = Math.min(best, performance.now() - started);
+      }
+      expect(best).toBeLessThan(10);
     }
     // And it still finds what the pattern found.
     expect(looksSecretValue('postgres://app:hunter2@db:5432/app')).toBe(true);

@@ -83,10 +83,12 @@ test('pointing at a pie slice highlights its folder, and dimmed text stays reada
 }) => {
   const card = page.getByTestId('folders-card');
   await expect(card.getByTestId('folder').first()).toBeVisible({ timeout: 10_000 });
+  // Resize before pointing: resizing afterwards moves the pie from under the pointer and
+  // clears the highlight, so axe would check the folders undimmed, part way through the fade.
+  await showWholePage(page);
   await card.getByTestId('pie-slice').first().hover();
   await expect(card.getByTestId('folder').first()).toHaveAttribute('data-highlight', 'on');
   await expect(card.getByTestId('folder').nth(1)).toHaveAttribute('data-highlight', 'off');
-  await showWholePage(page);
   const results = await new AxeBuilder({ page })
     .include('[data-testid="folders-card"]')
     .withTags(['wcag2aa', 'wcag22aa'])
@@ -94,6 +96,8 @@ test('pointing at a pie slice highlights its folder, and dimmed text stays reada
   expect(results.violations.map((v) => `${v.id} ${JSON.stringify(v.nodes[0]?.target)}`)).toEqual(
     [],
   );
+  // Still dimmed when axe finished, so the check above saw the dimmed folders.
+  await expect(card.getByTestId('folder').nth(1)).toHaveAttribute('data-highlight', 'off');
   // A click pins it, so it stays when the pointer moves away.
   await card
     .getByTestId('folder')
