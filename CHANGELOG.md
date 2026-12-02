@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.1](https://github.com/adrianeyre/lookout/compare/v1.5.0...v1.5.1) (2026-12-02)
+
+### Bug Fixes
+
+* **image:** build the arm64 Image again by not installing the devEngines Node runtime ([4556608](https://github.com/adrianeyre/lookout/commit/4556608f175185220054db0e36c652f45288e04a))
+
 ## [1.5.0](https://github.com/adrianeyre/lookout/compare/v1.4.0...v1.5.0) (2026-11-30)
 
 ### Features
