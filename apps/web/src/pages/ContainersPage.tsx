@@ -21,7 +21,9 @@ import { useContainerStats, useNow } from '../hooks.ts';
 import { useLiveEvent } from '../live.ts';
 import { containerPath } from '../router.ts';
 import { PageGrid } from '../grid/PageGrid.tsx';
+import { ImagesCard } from '../components/Images.tsx';
 import { ContainerVolumes, UnusedVolumesCard } from '../components/Volumes.tsx';
+import { useImages } from '../images.ts';
 import { useVolumes, type VolumesState } from '../volumes.ts';
 
 export function DockerUnavailable() {
@@ -243,6 +245,7 @@ export function ContainersPage() {
   const stats = useContainerStats();
   const now = useNow();
   const volumes = useVolumes();
+  const images = useImages();
   return (
     <PageGrid
       page="containers"
@@ -255,13 +258,14 @@ export function ContainersPage() {
             Loading Containers…
           </p>
         ),
-        // Volumes need Docker; while it is unavailable the list above says so.
+        // Volumes and Images need Docker; while it is unavailable the list above says so.
         ...(snapshot?.available === false
           ? {}
           : {
               'containers.volumes': (
                 <UnusedVolumesCard state={volumes.state} refresh={volumes.refresh} />
               ),
+              'containers.images': <ImagesCard state={images} now={now} />,
             }),
       }}
     />

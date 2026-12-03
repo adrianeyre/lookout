@@ -226,3 +226,32 @@ describe('EngineDockerClient: lookout.self from an Image (#105)', () => {
     expect(isSelf(byName.miner!)).toBe(false);
   });
 });
+
+describe('EngineDockerClient Images', () => {
+  it('lists every Image with GET /images/json, in milliseconds, dropping what is not an Image', async () => {
+    const { client, requests } = await fakeEngine((_req, res) =>
+      json(res, 200, [
+        {
+          Id: 'sha256:aaa',
+          RepoTags: ['nginx:1.27', 'nginx:latest'],
+          RepoDigests: ['nginx@sha256:ddd'],
+          Created: 1_764_000_000,
+          Size: 52_000_000,
+        },
+        { Id: 'sha256:bbb', RepoTags: null, RepoDigests: null, Created: 0, Size: -1 },
+        { RepoTags: ['no-id:latest'] },
+      ]),
+    );
+    expect(await client.listImages()).toEqual([
+      {
+        id: 'sha256:aaa',
+        repoTags: ['nginx:1.27', 'nginx:latest'],
+        repoDigests: ['nginx@sha256:ddd'],
+        createdAt: 1_764_000_000_000,
+        sizeBytes: 52_000_000,
+      },
+      { id: 'sha256:bbb', repoTags: [], repoDigests: [], createdAt: null, sizeBytes: 0 },
+    ]);
+    expect(requests).toEqual([{ method: 'GET', path: '/images/json', query: {} }]);
+  });
+});
