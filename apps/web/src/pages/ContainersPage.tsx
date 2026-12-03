@@ -265,7 +265,9 @@ export function ContainersPage() {
               'containers.volumes': (
                 <UnusedVolumesCard state={volumes.state} refresh={volumes.refresh} />
               ),
-              'containers.images': <ImagesCard state={images} now={now} />,
+              'containers.images': (
+                <ImagesCard state={images.state} now={now} refresh={images.refresh} />
+              ),
             }),
       }}
     />

@@ -147,4 +147,13 @@ export {
   type VolumeUse,
   type VolumesSnapshot,
 } from './volumes.ts';
-export { IMAGES_PATH, shortImageId, type DockerImage, type ImagesSnapshot } from './images.ts';
+export {
+  IMAGES_PATH,
+  IMAGE_ID_HEX,
+  imageConfirmName,
+  imageDeletePath,
+  shortImageId,
+  type DockerImage,
+  type ImageDeleteRequest,
+  type ImagesSnapshot,
+} from './images.ts';

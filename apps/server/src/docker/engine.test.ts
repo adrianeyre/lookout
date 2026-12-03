@@ -254,4 +254,28 @@ describe('EngineDockerClient Images', () => {
     ]);
     expect(requests).toEqual([{ method: 'GET', path: '/images/json', query: {} }]);
   });
+
+  it('deletes an Image by its full ID with DELETE /images/{id}, never forced', async () => {
+    const id = `sha256:${'a'.repeat(64)}`;
+    const { client, requests } = await fakeEngine((_req, res) => json(res, 200, []));
+    await client.removeImage(id);
+    expect(requests).toEqual([
+      { method: 'DELETE', path: `/images/${id}`, query: { force: 'false', noprune: 'false' } },
+    ]);
+  });
+
+  it('refuses to send anything but a full Image ID', async () => {
+    const { client, requests } = await fakeEngine((_req, res) => json(res, 200, []));
+    for (const bad of ['nginx:latest', `sha256:${'a'.repeat(63)}`, '../containers/x']) {
+      await expect(client.removeImage(bad)).rejects.toThrow(/Not an Image ID/);
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it("rejects with Docker's error when it refuses", async () => {
+    const { client } = await fakeEngine((_req, res) =>
+      json(res, 409, { message: 'conflict: image is being used by stopped container x' }),
+    );
+    await expect(client.removeImage(`sha256:${'a'.repeat(64)}`)).rejects.toThrow(/stopped/);
+  });
 });
