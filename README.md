@@ -272,6 +272,10 @@ These come from the [screenshot harness](apps/web/screenshots/), which renders t
 </p>
 
 <p>
+  <img src="docs/images/images-light-desktop.png" alt="The Docker page's Images Widget: every Image with its name, tag, Image ID, when it was created and its size, newest first, including an untagged one shown as &lt;none&gt;." width="100%" />
+</p>
+
+<p>
   <img src="docs/images/docker-disk-light-desktop.png" alt="The Host page's Docker disk Widget: images, Containers, volumes and build cache, with what could be reclaimed and a 90-day trend." width="100%" />
 </p>
 
