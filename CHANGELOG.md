@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.0](https://github.com/adrianeyre/lookout/compare/v1.7.0...v1.8.0) (2026-12-03)
+
+### Features
+
+* Delete all unused Images, and hide the In use heading ([9e5176b](https://github.com/adrianeyre/lookout/commit/9e5176b550e002ff10dee2574c4a38140cf539d0))
+
 ## [1.7.0](https://github.com/adrianeyre/lookout/compare/v1.6.1...v1.7.0) (2026-12-03)
 
 ### Features
