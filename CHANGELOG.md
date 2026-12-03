@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.1](https://github.com/adrianeyre/lookout/compare/v1.6.0...v1.6.1) (2026-12-03)
+
+### Bug Fixes
+
+* **web:** show Image IDs at the size of the rest of their row ([2626a6e](https://github.com/adrianeyre/lookout/commit/2626a6e073a8c31fe5c53e7d6c0d174a38955832))
+
 ## [1.6.0](https://github.com/adrianeyre/lookout/compare/v1.5.2...v1.6.0) (2026-12-03)
 
 ### Features
