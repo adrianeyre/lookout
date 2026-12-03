@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.6.0](https://github.com/adrianeyre/lookout/compare/v1.5.2...v1.6.0) (2026-12-03)
+
+### Features
+
+* **docker:** list every Image on the Docker page ([dfc6a2c](https://github.com/adrianeyre/lookout/commit/dfc6a2cbc4bd932b4a90a02831f03d5094dbc0f6))
+
 ## [1.5.2](https://github.com/adrianeyre/lookout/compare/v1.5.1...v1.5.2) (2026-12-02)
 
 ### Bug Fixes
