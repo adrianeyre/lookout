@@ -6,7 +6,9 @@ status: accepted
 
 Operators asked to clean up Images from the Docker page: old versions left after an upgrade, and untagged leftovers from builds. Until now that meant `docker rmi` on the Host. [ADR-0016](./0016-docker-page-lists-images.md) made the Images Widget read-only; this changes that, for unused Images only.
 
-The Images Widget gains an **In use** column, first, with a solid green dot on each row whose Image a Container, running or stopped, was created from. The dot's title and hidden text name those Containers. Each row whose Image nothing uses has **Delete**.
+The Images Widget gains an **In use** column, first, with a solid green dot on each row whose Image a Container, running or stopped, was created from. The column's heading is hidden text, read by screen readers but not shown. The dot's title and hidden text name those Containers. Each row whose Image nothing uses has **Delete**.
+
+When any Image is unused, the Widget has **Delete all**. Typing `all unused Images` to confirm, it sends each unused Image, newest first and one at a time, through the same delete as its own Delete button, so every server check below applies to each. An Image that has already gone (taken with one built on it) is skipped; any the server refuses are named. It never prunes: it deletes only the Images the page listed as unused.
 
 - **What counts as unused:** no Container, **running or stopped**, was created from it. A stopped Container's Image is still that Container's, as with volumes ([ADR-0015](./0015-unused-volumes-can-be-deleted.md)). Lookout's own Image is always in use.
 - **Deleting an Image, not a tag.** Delete removes the Image by its ID, and with it every name and tag it has; the dialog lists them. Docker refuses, and Lookout shows its message, when the Image's tags are in more than one repository, or when other Images are built on it. Removing one tag of several stays a job for `docker rmi`.

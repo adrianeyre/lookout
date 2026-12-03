@@ -2547,7 +2547,7 @@ code {
 }
 
 /* In use: a solid dot in the status green, which means good everywhere (ADR-0017). The column's
-   heading is the word; the dot's title and hidden text name the Containers. */
+   heading is hidden text only; the dot's title and hidden text name the Containers. */
 .images-table .images-table__in-use {
   inline-size: 1%;
   white-space: nowrap;
