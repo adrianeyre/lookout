@@ -79,7 +79,8 @@ describe('ImagesCard', () => {
 
   it('shows a solid green dot for an Image in use, naming its Containers, and none otherwise', () => {
     render(<ImagesCard state={ok()} now={NOW} />);
-    expect(screen.getByRole('columnheader', { name: 'In use' })).toBeTruthy();
+    const header = screen.getByRole('columnheader', { name: 'In use' });
+    expect(header.querySelector('.visually-hidden')?.textContent).toBe('In use');
     const [used, , unused] = screen.getAllByTestId('image-in-use');
     expect(used!.querySelector('.image-in-use__dot')).not.toBeNull();
     expect(used!.textContent).toBe('In use by web');
@@ -139,5 +140,74 @@ describe('ImagesCard', () => {
     await userEvent.type(screen.getByTestId('image-confirm-name'), 'ffffffffffff');
     await userEvent.click(screen.getByTestId('image-confirm-delete'));
     expect((await screen.findByRole('alert')).textContent).toBe('In use by web');
+  });
+
+  it('offers Delete all only when an Image is unused', () => {
+    const { rerender } = render(<ImagesCard state={ok(IMAGES.slice(0, 2))} now={NOW} />);
+    expect(screen.queryByTestId('images-delete-all')).toBeNull();
+    rerender(<ImagesCard state={ok()} now={NOW} />);
+    expect(screen.getByTestId('images-delete-all').textContent).toBe('Delete all unused Images');
+  });
+
+  it('deletes every unused Image once, after the phrase is typed, then refreshes', async () => {
+    const other = `sha256:${'e'.repeat(64)}`;
+    const images: DockerImage[] = [
+      ...IMAGES,
+      { id: other, name: 'old', tag: '1', createdAt: NOW, sizeBytes: 1, usedBy: [] },
+      { id: other, name: 'old', tag: '2', createdAt: NOW, sizeBytes: 1, usedBy: [] },
+    ];
+    const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ deleted: 'x' }))));
+    vi.stubGlobal('fetch', fetch);
+    const refresh = vi.fn();
+    render(<ImagesCard state={ok(images)} now={NOW} refresh={refresh} />);
+    await userEvent.click(screen.getByTestId('images-delete-all'));
+    const dialog = screen.getByTestId('images-all-delete-dialog');
+    expect(dialog.textContent).toContain('2 Images no Container uses are deleted');
+    const confirm = within(dialog).getByTestId('images-all-confirm-delete');
+    expect(confirm).toHaveProperty('disabled', true);
+    await userEvent.type(
+      within(dialog).getByTestId('images-all-confirm-name'),
+      'all unused Images',
+    );
+    await userEvent.click(confirm);
+    expect((await screen.findByTestId('image-delete-result')).textContent).toBe('Deleted 2 Images');
+    expect(fetch.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      `/api/images/${'f'.repeat(64)}/delete`,
+      `/api/images/${'e'.repeat(64)}/delete`,
+    ]);
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/images/${'e'.repeat(64)}/delete`,
+      expect.objectContaining({ body: JSON.stringify({ confirmName: 'old:1' }) }),
+    );
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('skips an Image already gone and names one the server refused', async () => {
+    const images: DockerImage[] = [
+      ...IMAGES,
+      {
+        id: `sha256:${'e'.repeat(64)}`,
+        name: 'old',
+        tag: '1',
+        createdAt: NOW,
+        sizeBytes: 1,
+        usedBy: [],
+      },
+    ];
+    const responses = [
+      new Response(JSON.stringify({ error: 'No such Image' }), { status: 404 }),
+      new Response(JSON.stringify({ error: 'In use by job' }), { status: 409 }),
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(responses.shift()!)),
+    );
+    render(<ImagesCard state={ok(images)} now={NOW} />);
+    await userEvent.click(screen.getByTestId('images-delete-all'));
+    await userEvent.type(screen.getByTestId('images-all-confirm-name'), 'all unused Images');
+    await userEvent.click(screen.getByTestId('images-all-confirm-delete'));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Deleted 0 Images; 1 could not be: old:1: In use by job',
+    );
   });
 });

@@ -100,10 +100,33 @@ function deleteText(image: DockerImage, all: readonly DockerImage[]): string {
   );
 }
 
+/** One entry for each unused Image, by ID, however many names and tags it has. */
+function unusedImages(images: readonly DockerImage[]): DockerImage[] {
+  const seen = new Set<string>();
+  return images.filter((image) => {
+    if (image.usedBy.length > 0 || seen.has(image.id)) return false;
+    seen.add(image.id);
+    return true;
+  });
+}
+
+/** What Delete all asks to be typed: a phrase, as no one name stands for them all. */
+export const DELETE_ALL_CONFIRM = 'all unused Images';
+
+function deleteAllText(unused: readonly DockerImage[]): string {
+  const count = unused.length === 1 ? '1 Image' : `${unused.length} Images`;
+  return (
+    `${count} no Container uses ${unused.length === 1 ? 'is' : 'are'} deleted, one at a time, ` +
+    'with all their names and tags. Images that come into use meanwhile are left alone. ' +
+    'One pulled from a registry can be pulled again; one built on this Host cannot be brought back.'
+  );
+}
+
 /**
  * Every Image on the Host (ADR-0016), as `docker images` lists them: one row for each name and
  * tag, with whether a Container uses it, its ID, when it was built and its size. An Image no
- * Container uses has Delete (ADR-0017); the server checks again, and never forces.
+ * Container uses has Delete (ADR-0017), and Delete all deletes every one of them; the server
+ * checks each again, and never forces.
  */
 export function ImagesCard({
   state,
@@ -115,6 +138,7 @@ export function ImagesCard({
   refresh?: () => void;
 }) {
   const [asking, setAsking] = useState<DockerImage | null>(null);
+  const [askingAll, setAskingAll] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -133,6 +157,49 @@ export function ImagesCard({
     );
     refresh();
   };
+
+  // Each unused Image goes through the same server-checked delete as its own Delete button,
+  // newest first so an Image is deleted before one it is built on. One that has gone already
+  // (taken with an Image built on it) is not a failure.
+  const removeAll = async (unused: readonly DockerImage[]) => {
+    setAskingAll(false);
+    setMessage(null);
+    let deleted = 0;
+    const failed: string[] = [];
+    for (const image of unused) {
+      setBusy(image.id);
+      const result = await postJson<{ deleted: string }>(imageDeletePath(image.id), {
+        confirmName: imageConfirmName(image),
+      });
+      if (result.ok) deleted += 1;
+      else if (result.status !== 404) {
+        failed.push(`${imageConfirmName(image)}: ${result.message}`);
+      }
+    }
+    setBusy(null);
+    const done = `Deleted ${deleted} ${deleted === 1 ? 'Image' : 'Images'}`;
+    setMessage(
+      failed.length === 0
+        ? { ok: true, text: done }
+        : { ok: false, text: `${done}; ${failed.length} could not be: ${failed.join('; ')}` },
+    );
+    refresh();
+  };
+
+  const unused = state.status === 'ok' ? unusedImages(state.snapshot.images) : [];
+  const deleteAll =
+    unused.length > 0 ? (
+      <button
+        type="button"
+        className="button button--danger button--small"
+        disabled={busy !== null}
+        onClick={() => setAskingAll(true)}
+        data-testid="images-delete-all"
+      >
+        Delete all
+        <span className="visually-hidden"> unused Images</span>
+      </button>
+    ) : undefined;
 
   let body;
   if (state.status === 'loading') {
@@ -166,7 +233,9 @@ export function ImagesCard({
         <table className="images-table">
           <thead>
             <tr>
-              <th scope="col">In use</th>
+              <th scope="col">
+                <span className="visually-hidden">In use</span>
+              </th>
               <th scope="col">Name</th>
               <th scope="col">Tag</th>
               <th scope="col">Image ID</th>
@@ -195,7 +264,7 @@ export function ImagesCard({
     );
   }
   return (
-    <Card title="Images" testId="images">
+    <Card title="Images" testId="images" actions={deleteAll}>
       {message && (
         <p
           className={message.ok ? 'notice' : 'error'}
@@ -213,6 +282,15 @@ export function ImagesCard({
           testId="image"
           onConfirm={(confirmName) => void remove(asking, confirmName)}
           onCancel={() => setAsking(null)}
+        />
+      )}
+      {askingAll && unused.length > 0 && (
+        <TypeToConfirmDialog
+          name={DELETE_ALL_CONFIRM}
+          text={deleteAllText(unused)}
+          testId="images-all"
+          onConfirm={() => void removeAll(unused)}
+          onCancel={() => setAskingAll(false)}
         />
       )}
     </Card>
