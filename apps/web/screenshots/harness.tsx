@@ -25,6 +25,7 @@ import {
   FOLDERS,
   FOLDER_DETAIL,
   HOST,
+  IMAGES,
   LOGS,
   MEMORY_DETAIL,
   SETTINGS,
@@ -93,6 +94,7 @@ window.fetch = async (input) => {
   if (url === `/api/containers/${DETAIL_ID}`) return json(DETAIL);
   if (url === '/api/stats') return json(STATS_OVERVIEW);
   if (url === '/api/volumes') return json(VOLUMES);
+  if (url === '/api/images') return json(IMAGES);
   if (url === '/api/memory/detail') return json(MEMORY_DETAIL);
   if (url.startsWith('/api/folders/detail?')) {
     const folder = new URLSearchParams(url.split('?')[1]).get('path');

@@ -2540,8 +2540,10 @@ code {
   font-family: var(--font-mono);
 }
 
+/* The same size as the name beside it, not the smaller inline code size. */
 .images-table code {
   font-family: var(--font-mono);
+  font-size: inherit;
 }
 
 .images-table time {

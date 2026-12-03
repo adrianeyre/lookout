@@ -113,6 +113,16 @@ const VIEWS: View[] = [
     },
   },
   {
+    name: 'images',
+    page: 'containers',
+    prepare: async (page) => {
+      await page.getByTestId('image-row').first().waitFor();
+      await page
+        .getByTestId('images')
+        .evaluate((el) => el.closest('.widget')!.scrollIntoView({ block: 'start' }));
+    },
+  },
+  {
     name: 'site-stats',
     page: 'site',
     prepare: async (page) => {
