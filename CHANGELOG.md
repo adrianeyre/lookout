@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.0](https://github.com/adrianeyre/lookout/compare/v1.6.1...v1.7.0) (2026-12-03)
+
+### Features
+
+* delete unused Images from the Docker page ([3f3a426](https://github.com/adrianeyre/lookout/commit/3f3a426ae5c08b7ec88df547420d633916377b3f))
+
 ## [1.6.1](https://github.com/adrianeyre/lookout/compare/v1.6.0...v1.6.1) (2026-12-03)
 
 ### Bug Fixes
