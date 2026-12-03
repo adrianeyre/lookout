@@ -1,6 +1,6 @@
 import { EventEmitter, on } from 'node:events';
 import type { ContainerAction, ContainerEvent, ContainerStats, LogLine } from '@lookout/shared';
-import type { DockerClient, EngineVolume, LogOptions } from '../src/docker/client.ts';
+import type { DockerClient, EngineImage, EngineVolume, LogOptions } from '../src/docker/client.ts';
 import type { DiskUsageReport } from '../src/docker/disk-usage.ts';
 import { EngineError } from '../src/docker/engine.ts';
 import type { InspectedContainer } from '../src/docker/parse.ts';
@@ -216,6 +216,31 @@ export class FakeDocker implements DockerClient {
     }
     if (!this.volumes.delete(name)) throw dockerError(404, `get ${name}: no such volume`);
     this.removedVolumes.push(name);
+  }
+
+  /** Images besides those the Containers were created from. */
+  readonly images = new Map<string, EngineImage>();
+
+  /**
+   * Every Image: those set in `images`, and one for each Container's Image not set there,
+   * tagged with the Container's Image reference, 100 MB and with no creation time.
+   */
+  async listImages(): Promise<EngineImage[]> {
+    this.#assertAvailable();
+    const all = new Map<string, EngineImage>(
+      [...this.images].map(([id, image]) => [id, structuredClone(image)]),
+    );
+    for (const container of this.#containers.values()) {
+      if (all.has(container.imageId)) continue;
+      all.set(container.imageId, {
+        id: container.imageId,
+        repoTags: container.image.includes('@') ? [] : [container.image],
+        repoDigests: [],
+        createdAt: null,
+        sizeBytes: 100_000_000,
+      });
+    }
+    return [...all.values()];
   }
 
   /** Set to answer diskUsage with this report; null makes one up from the Containers. */

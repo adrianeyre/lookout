@@ -6,7 +6,7 @@ import {
   type ContainerStats,
   type LogLine,
 } from '@lookout/shared';
-import type { DockerClient, EngineVolume, LogOptions } from './client.ts';
+import type { DockerClient, EngineImage, EngineVolume, LogOptions } from './client.ts';
 import { diskUsageFromEngine, type DiskUsageReport, type EngineDiskUsage } from './disk-usage.ts';
 import {
   LineSplitter,
@@ -456,5 +456,34 @@ export class EngineDockerClient implements DockerClient {
   async removeVolume(name: string): Promise<void> {
     // Never forced (ADR-0015): Docker refuses a volume any Container uses.
     await this.#call('DELETE', `/volumes/${encodeURIComponent(name)}`, { force: false });
+  }
+
+  async listImages(): Promise<EngineImage[]> {
+    const raw = await this.#call<
+      | {
+          Id?: string;
+          RepoTags?: string[] | null;
+          RepoDigests?: string[] | null;
+          Created?: number;
+          Size?: number;
+        }[]
+      | null
+    >('GET', '/images/json', {}, MAX_ENGINE_LIST_BYTES);
+    const strings = (list: unknown) =>
+      Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [];
+    return (Array.isArray(raw) ? raw : []).flatMap((image) => {
+      if (typeof image.Id !== 'string') return [];
+      return [
+        {
+          id: image.Id,
+          repoTags: strings(image.RepoTags),
+          repoDigests: strings(image.RepoDigests),
+          // Docker gives seconds since the epoch.
+          createdAt:
+            typeof image.Created === 'number' && image.Created > 0 ? image.Created * 1000 : null,
+          sizeBytes: typeof image.Size === 'number' && image.Size >= 0 ? image.Size : 0,
+        },
+      ];
+    });
   }
 }

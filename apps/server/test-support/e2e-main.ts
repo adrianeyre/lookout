@@ -109,6 +109,23 @@ function seedDocker() {
       bytes,
     });
   }
+  // Two Images no Container uses, one with two tags and one untagged, for the Images Widget
+  // (ADR-0016). The Containers' own Images are listed too.
+  docker.images.clear();
+  docker.images.set(`sha256:${'b'.repeat(64)}`, {
+    id: `sha256:${'b'.repeat(64)}`,
+    repoTags: ['redis:7', 'redis:latest'],
+    repoDigests: ['redis@sha256:' + 'c'.repeat(64)],
+    createdAt: Date.parse('2026-11-28T10:00:00Z'),
+    sizeBytes: 41_000_000,
+  });
+  docker.images.set(`sha256:${'d'.repeat(64)}`, {
+    id: `sha256:${'d'.repeat(64)}`,
+    repoTags: [],
+    repoDigests: [],
+    createdAt: Date.parse('2026-11-01T10:00:00Z'),
+    sizeBytes: 7_000_000,
+  });
   for (const { id, line } of FIXTURE_LOGS) docker.appendLog(id, line);
 }
 seedDocker();

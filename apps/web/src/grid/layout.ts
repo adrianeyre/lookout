@@ -142,6 +142,13 @@ export const PAGE_WIDGETS: Readonly<Record<GridPage, readonly WidgetSpec[]>> = {
       min: { w: 4, h: 8 },
       grows: 200,
     },
+    {
+      id: 'containers.images',
+      title: 'Images',
+      initial: { x: 0, y: 62, w: 12, h: 24 },
+      min: { w: 4, h: 8 },
+      grows: LONG,
+    },
   ],
   container: [
     {

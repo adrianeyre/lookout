@@ -43,6 +43,8 @@ export interface DockerClient {
    * use. Rejects with Docker's error otherwise.
    */
   removeVolume(name: string): Promise<void>;
+  /** Every Image (GET /images/json), for the Docker page's Images (ADR-0016). Read-only. */
+  listImages(): Promise<EngineImage[]>;
 }
 
 export interface EngineVolume {
@@ -50,4 +52,14 @@ export interface EngineVolume {
   driver: string;
   createdAt: number | null;
   project: string | null;
+}
+
+export interface EngineImage {
+  id: string;
+  /** `name:tag` for each tag, empty for an untagged Image. */
+  repoTags: string[];
+  /** `name@sha256:…` for each registry it was pulled from. */
+  repoDigests: string[];
+  createdAt: number | null;
+  sizeBytes: number;
 }

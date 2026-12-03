@@ -8,6 +8,7 @@ import {
   DEFAULT_LOG_TAIL,
   FOLDER_DETAIL_PATH,
   FOLDER_SCAN_PATH,
+  IMAGES_PATH,
   MEMORY_DETAIL_PATH,
   LIVE_STREAM_PATH,
   LOG_TAIL_OPTIONS,
@@ -42,6 +43,7 @@ import {
   type SiteStats,
   type SitesSnapshot,
   type StatsOverview,
+  type ImagesSnapshot,
   type VolumesSnapshot,
 } from '@lookout/shared';
 import { isIP } from 'node:net';
@@ -64,6 +66,7 @@ import { detailOf, type InspectedContainer } from './docker/parse.ts';
 import { publicSnapshot, secretValue } from './docker/secrets.ts';
 import { StatsHub } from './docker/stats.ts';
 import { ContainerStore } from './docker/store.ts';
+import { imageRows } from './docker/images.ts';
 import { VolumeService } from './docker/volumes.ts';
 import { HostRoot } from './host-root.ts';
 import { FolderScanner } from './folders/scan.ts';
@@ -980,6 +983,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       return reply.code(409).send({ error: 'A scan is already running' } satisfies ApiError);
     }
     return reply.code(202).send(folderScanner.snapshot satisfies FolderScan);
+  });
+
+  // Docker's Images, one row for each name and tag, as `docker images` lists them (ADR-0016).
+  app.get(IMAGES_PATH, async (_request, reply) => {
+    try {
+      return { images: imageRows(await docker.listImages()) } satisfies ImagesSnapshot;
+    } catch {
+      return dockerUnavailable(reply);
+    }
   });
 
   // Docker's volumes and the Containers that use each (ADR-0015).

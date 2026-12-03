@@ -2500,6 +2500,96 @@ code {
   }
 }
 
+/* The Docker page's Images, as `docker images` lists them. */
+.images-table {
+  inline-size: 100%;
+  margin-block-start: var(--space-2);
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.images-table th,
+.images-table td {
+  padding: var(--space-1) var(--space-2);
+  border-block-start: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+  text-align: start;
+  vertical-align: top;
+  font-weight: 400;
+}
+
+.images-table th:first-child,
+.images-table td:first-child {
+  padding-inline-start: 0;
+}
+
+.images-table th:last-child,
+.images-table td:last-child {
+  padding-inline-end: 0;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.images-table thead th {
+  border-block-start: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.images-table tbody th {
+  font-family: var(--font-mono);
+}
+
+.images-table code {
+  font-family: var(--font-mono);
+}
+
+.images-table time {
+  white-space: nowrap;
+}
+
+/* In a narrow Widget, each Image is a block of labelled lines instead of squeezed columns. */
+@container (max-width: 34rem) {
+  .images-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .images-table,
+  .images-table tbody,
+  .images-table tr,
+  .images-table th,
+  .images-table td {
+    display: block;
+  }
+
+  .images-table tr {
+    padding-block: var(--space-2);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .images-table th,
+  .images-table td,
+  .images-table td:last-child {
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+
+  .images-table tbody th {
+    font-weight: 600;
+  }
+
+  .images-table td::before {
+    content: attr(data-label) ': ';
+    color: var(--color-text-muted);
+  }
+}
+
 /* The Menu's side menus, such as Widgets: they open to the left, as the Menu is at the top
    right; on a narrow screen they open in place, under the item, so they never leave it. */
 .menu__item .menu__label {
