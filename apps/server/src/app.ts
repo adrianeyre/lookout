@@ -9,6 +9,7 @@ import {
   FOLDER_DETAIL_PATH,
   FOLDER_SCAN_PATH,
   IMAGES_PATH,
+  IMAGE_ID_HEX,
   MEMORY_DETAIL_PATH,
   LIVE_STREAM_PATH,
   LOG_TAIL_OPTIONS,
@@ -66,7 +67,7 @@ import { detailOf, type InspectedContainer } from './docker/parse.ts';
 import { publicSnapshot, secretValue } from './docker/secrets.ts';
 import { StatsHub } from './docker/stats.ts';
 import { ContainerStore } from './docker/store.ts';
-import { imageRows } from './docker/images.ts';
+import { ImageService } from './docker/images.ts';
 import { VolumeService } from './docker/volumes.ts';
 import { HostRoot } from './host-root.ts';
 import { FolderScanner } from './folders/scan.ts';
@@ -374,6 +375,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // Container Hosted Sites follow the Container list, which follows Docker events.
   store.subscribe((snapshot) => siteMonitor.updateContainers(snapshot));
   const volumes = new VolumeService(docker, app.log, now);
+  const images = new ImageService(docker, app.log);
   // Site Stats (ADR-0013, ADR-0014): visitors, uptime and sizes, kept as daily totals.
   const stats = new StatsService({
     config,
@@ -985,14 +987,63 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     return reply.code(202).send(folderScanner.snapshot satisfies FolderScan);
   });
 
-  // Docker's Images, one row for each name and tag, as `docker images` lists them (ADR-0016).
+  // Docker's Images, one row for each name and tag, as `docker images` lists them (ADR-0016),
+  // each with the Containers created from it (ADR-0017).
   app.get(IMAGES_PATH, async (_request, reply) => {
     try {
-      return { images: imageRows(await docker.listImages()) } satisfies ImagesSnapshot;
+      return { images: await images.rows() } satisfies ImagesSnapshot;
     } catch {
       return dockerUnavailable(reply);
     }
   });
+
+  // Deletes an Image no Container uses (ADR-0017). It takes the Image ID's 64 hex digits and
+  // one of its names typed to confirm; the server checks no Container, running or stopped, was
+  // created from it, and never forces. The Origin check above makes it CSRF-safe.
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/api/images/:id/delete',
+    async (request, reply) => {
+      const { id: hex } = request.params;
+      const body = request.body;
+      const confirmName =
+        typeof body === 'object' && body !== null && 'confirmName' in body
+          ? body.confirmName
+          : undefined;
+      const noSuchImage = () => reply.code(404).send({ error: 'No such Image' } satisfies ApiError);
+      if (!IMAGE_ID_HEX.test(hex)) return noSuchImage();
+      const id = `sha256:${hex}`;
+      let outcome;
+      try {
+        outcome = await images.delete(id, confirmName);
+      } catch {
+        return dockerUnavailable(reply);
+      }
+      switch (outcome.result) {
+        case 'unknown':
+          return noSuchImage();
+        case 'mismatch':
+          return reply
+            .code(400)
+            .send({ error: "Type the Image's name to confirm deleting it" } satisfies ApiError);
+        case 'busy':
+          return reply
+            .code(409)
+            .send({ error: 'Another Image is being deleted' } satisfies ApiError);
+        case 'in-use':
+          request.log.warn({ image: id }, 'Image delete refused: in use');
+          return reply.code(409).send({
+            error: `In use by ${outcome.containers.join(', ')}; only unused Images can be deleted`,
+          } satisfies ApiError);
+        case 'failed': {
+          const message = dockerErrorMessage(outcome.error);
+          request.log.warn({ image: id, error: message }, 'Image delete failed');
+          return reply.code(502).send({ error: message } satisfies ApiError);
+        }
+        case 'deleted':
+          return { deleted: id };
+      }
+    },
+  );
 
   // Docker's volumes and the Containers that use each (ADR-0015).
   app.get(VOLUMES_PATH, async (_request, reply) => {

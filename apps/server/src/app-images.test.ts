@@ -52,6 +52,20 @@ function docker() {
   return fake;
 }
 
+const del = (
+  instance: FastifyInstance,
+  cookie: string,
+  hex: string,
+  payload: unknown,
+  origin = ORIGIN,
+) =>
+  instance.inject({
+    method: 'POST',
+    url: `/api/images/${hex}/delete`,
+    headers: { cookie, host: HOST, origin },
+    payload: payload as Record<string, unknown>,
+  });
+
 describe('Images API', () => {
   it('lists every Image, one row for each name and tag, behind a session', async () => {
     const { instance, cookie } = await start(docker());
@@ -68,6 +82,56 @@ describe('Images API', () => {
       ['nginx', '1.27', 100_000_000],
     ]);
     expect(snapshot.images[0]!.createdAt).toBe(Date.parse('2026-11-20T10:00:00Z'));
+    expect(snapshot.images.map((i) => i.usedBy)).toEqual([[], [], ['web1']]);
+  });
+
+  it('deletes an unused Image, only from this origin and with a name typed', async () => {
+    const fake = docker();
+    const { instance, cookie } = await start(fake);
+    const hex = 'b'.repeat(64);
+    expect(
+      (await del(instance, cookie, hex, { confirmName: 'redis:7' }, 'http://evil.example'))
+        .statusCode,
+    ).toBe(403);
+    expect((await del(instance, cookie, hex, {})).statusCode).toBe(400);
+    expect((await del(instance, cookie, hex, { confirmName: 'redis' })).statusCode).toBe(400);
+    expect(fake.removedImages).toEqual([]);
+    const ok = await del(instance, cookie, hex, { confirmName: 'redis:7' });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ deleted: `sha256:${hex}` });
+    expect(fake.removedImages).toEqual([`sha256:${hex}`]);
+    expect((await del(instance, cookie, hex, { confirmName: 'redis:7' })).statusCode).toBe(404);
+  });
+
+  it('refuses an Image a Container uses, naming the Container', async () => {
+    const fake = docker();
+    const { instance, cookie } = await start(fake);
+    const response = await del(instance, cookie, 'a'.repeat(64), { confirmName: 'nginx:1.27' });
+    expect(response.statusCode).toBe(409);
+    expect(response.json<{ error: string }>().error).toMatch(/In use by web1/);
+    expect(fake.removedImages).toEqual([]);
+  });
+
+  it('refuses anything that is not an Image ID, without asking Docker', async () => {
+    const fake = docker();
+    const { instance, cookie } = await start(fake);
+    for (const evil of ['redis', 'sha256:' + 'b'.repeat(64), '..', '%2E%2E', 'B'.repeat(64)]) {
+      expect((await del(instance, cookie, evil, { confirmName: 'redis:7' })).statusCode, evil).toBe(
+        404,
+      );
+    }
+    expect(fake.removedImages).toEqual([]);
+  });
+
+  it('needs a session to delete', async () => {
+    const { instance } = await start(docker());
+    const response = await instance.inject({
+      method: 'POST',
+      url: `/api/images/${'b'.repeat(64)}/delete`,
+      headers: { host: HOST, origin: ORIGIN },
+      payload: { confirmName: 'redis:7' },
+    });
+    expect(response.statusCode).toBe(401);
   });
 
   it('answers 503 while Docker is unavailable', async () => {

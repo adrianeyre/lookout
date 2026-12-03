@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DockerImage } from '@lookout/shared';
 import type { ImagesState } from '../images.ts';
 import { ImagesCard } from './Images.tsx';
@@ -14,6 +15,7 @@ const IMAGES: DockerImage[] = [
     tag: '1.27',
     createdAt: NOW - 2 * 86_400_000,
     sizeBytes: 52_428_800,
+    usedBy: ['web'],
   },
   {
     id: NGINX,
@@ -21,11 +23,23 @@ const IMAGES: DockerImage[] = [
     tag: 'latest',
     createdAt: NOW - 2 * 86_400_000,
     sizeBytes: 52_428_800,
+    usedBy: ['web'],
   },
-  { id: `sha256:${'f'.repeat(64)}`, name: null, tag: null, createdAt: null, sizeBytes: 1024 },
+  {
+    id: `sha256:${'f'.repeat(64)}`,
+    name: null,
+    tag: null,
+    createdAt: null,
+    sizeBytes: 1024,
+    usedBy: [],
+  },
 ];
 
 const ok = (images = IMAGES): ImagesState => ({ status: 'ok', snapshot: { images } });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('ImagesCard', () => {
   it('lists each Image’s name, tag, short ID, age and size', () => {
@@ -61,5 +75,69 @@ describe('ImagesCard', () => {
     expect(screen.getByRole('status').textContent).toContain('Loading Images…');
     rerender(<ImagesCard state={{ status: 'error', message: 'Docker unavailable' }} now={NOW} />);
     expect(screen.getByRole('alert').textContent).toContain('Docker unavailable');
+  });
+
+  it('shows a solid green dot for an Image in use, naming its Containers, and none otherwise', () => {
+    render(<ImagesCard state={ok()} now={NOW} />);
+    expect(screen.getByRole('columnheader', { name: 'In use' })).toBeTruthy();
+    const [used, , unused] = screen.getAllByTestId('image-in-use');
+    expect(used!.querySelector('.image-in-use__dot')).not.toBeNull();
+    expect(used!.textContent).toBe('In use by web');
+    expect(unused!.querySelector('.image-in-use__dot')).toBeNull();
+    expect(unused!.textContent).toBe('Not in use');
+  });
+
+  it('offers Delete only for an Image no Container uses', () => {
+    render(<ImagesCard state={ok()} now={NOW} />);
+    const rows = screen.getAllByTestId('image-row');
+    expect(within(rows[0]!).queryByTestId('image-delete')).toBeNull();
+    expect(within(rows[2]!).getByTestId('image-delete')).toBeTruthy();
+  });
+
+  it('deletes only after the name is typed, then refreshes', async () => {
+    const fetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ deleted: 'x' }))));
+    vi.stubGlobal('fetch', fetch);
+    const refresh = vi.fn();
+    render(<ImagesCard state={ok()} now={NOW} refresh={refresh} />);
+    await userEvent.click(screen.getByTestId('image-delete'));
+    const dialog = screen.getByTestId('image-delete-dialog');
+    const confirm = within(dialog).getByTestId('image-confirm-delete');
+    expect(confirm).toHaveProperty('disabled', true);
+    await userEvent.type(within(dialog).getByTestId('image-confirm-name'), 'ffffffffffff');
+    await userEvent.click(confirm);
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/images/${'f'.repeat(64)}/delete`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ confirmName: 'ffffffffffff' }),
+      }),
+    );
+    expect((await screen.findByTestId('image-delete-result')).textContent).toBe(
+      'Deleted ffffffffffff',
+    );
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('names every tag the delete takes with it', async () => {
+    const both = IMAGES.slice(0, 2).map((image) => ({ ...image, usedBy: [] }));
+    render(<ImagesCard state={ok(both)} now={NOW} />);
+    await userEvent.click(screen.getAllByTestId('image-delete')[0]!);
+    const dialog = screen.getByTestId('image-delete-dialog');
+    expect(dialog.textContent).toContain('Type nginx:1.27 to confirm');
+    expect(dialog.textContent).toContain('all 2 of its names and tags (nginx:1.27, nginx:latest)');
+  });
+
+  it("shows the server's refusal", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ error: 'In use by web' }), { status: 409 })),
+      ),
+    );
+    render(<ImagesCard state={ok()} now={NOW} />);
+    await userEvent.click(screen.getByTestId('image-delete'));
+    await userEvent.type(screen.getByTestId('image-confirm-name'), 'ffffffffffff');
+    await userEvent.click(screen.getByTestId('image-confirm-delete'));
+    expect((await screen.findByRole('alert')).textContent).toBe('In use by web');
   });
 });

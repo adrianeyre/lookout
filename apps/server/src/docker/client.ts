@@ -43,8 +43,13 @@ export interface DockerClient {
    * use. Rejects with Docker's error otherwise.
    */
   removeVolume(name: string): Promise<void>;
-  /** Every Image (GET /images/json), for the Docker page's Images (ADR-0016). Read-only. */
+  /** Every Image (GET /images/json), for the Docker page's Images (ADR-0016). */
   listImages(): Promise<EngineImage[]>;
+  /**
+   * Deletes an Image no Container uses, by its full ID (ADR-0017), with every name and tag it
+   * has. Never forced: Docker itself refuses one a Container uses. Rejects with Docker's error.
+   */
+  removeImage(id: string): Promise<void>;
 }
 
 export interface EngineVolume {

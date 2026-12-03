@@ -749,12 +749,14 @@ const img = (
   tag: string | null,
   createdDaysAgo: number,
   sizeBytes: number,
+  usedBy: string[] = [],
 ): DockerImage => ({
   id: imageId(seed),
   name,
   tag,
   createdAt: NOW - createdDaysAgo * DAY,
   sizeBytes,
+  usedBy,
 });
 
 /**
@@ -764,17 +766,33 @@ const img = (
  */
 export const IMAGES: ImagesSnapshot = {
   images: [
-    img('7d2e9a41c6b08f35', 'ghcr.io/adrianeyre/lookout', '1', 2, Math.round(68 * MiB)),
-    img('7d2e9a41c6b08f35', 'ghcr.io/adrianeyre/lookout', '1.5.2', 2, Math.round(68 * MiB)),
-    img('3b8f1e6c0a94d257', 'ghcr.io/example/notes', '3.4.1', 6, Math.round(412 * MiB)),
-    img('c51a7f3e92d6b048', 'ghcr.io/example/photos-server', '2.1.0', 9, Math.round(1.2 * GiB)),
-    img('e04b6d2f8c1a7395', 'ghcr.io/example/photos-ml', '2.1.0', 9, Math.round(3.4 * GiB)),
-    img('91f3c7a5e2b60d48', 'redis', '8.2-alpine', 14, Math.round(61 * MiB)),
-    img('2c6e0a8f4b1d9573', 'postgres', '17.6', 18, Math.round(438 * MiB)),
-    img('6a0d4f8b2e7c1935', 'certbot/certbot', 'v5.1', 23, Math.round(118 * MiB)),
+    img('7d2e9a41c6b08f35', 'ghcr.io/adrianeyre/lookout', '1', 2, Math.round(68 * MiB), [
+      'lookout',
+    ]),
+    img('7d2e9a41c6b08f35', 'ghcr.io/adrianeyre/lookout', '1.5.2', 2, Math.round(68 * MiB), [
+      'lookout',
+    ]),
+    img('3b8f1e6c0a94d257', 'ghcr.io/example/notes', '3.4.1', 6, Math.round(412 * MiB), [
+      'notes-app-1',
+    ]),
+    img('c51a7f3e92d6b048', 'ghcr.io/example/photos-server', '2.1.0', 9, Math.round(1.2 * GiB), [
+      'photos-server-1',
+    ]),
+    img('e04b6d2f8c1a7395', 'ghcr.io/example/photos-ml', '2.1.0', 9, Math.round(3.4 * GiB), [
+      'photos-ml-1',
+    ]),
+    img('91f3c7a5e2b60d48', 'redis', '8.2-alpine', 14, Math.round(61 * MiB), ['photos-redis-1']),
+    img('2c6e0a8f4b1d9573', 'postgres', '17.6', 18, Math.round(438 * MiB), ['notes-db-1']),
+    img('6a0d4f8b2e7c1935', 'certbot/certbot', 'v5.1', 23, Math.round(118 * MiB), [
+      'certbot-renew',
+    ]),
     img('b7e5c3a1f9d20846', 'ghcr.io/example/notes', '3.3.0', 34, Math.round(405 * MiB)),
     img('48c2a0e6d4b19f73', null, null, 34, Math.round(212 * MiB)),
-    img('f2a8d6c4e0b39751', 'getmeili/meilisearch', 'v1.24', 41, Math.round(152 * MiB)),
-    img('0e9c7b5a3f1d8264', 'restic/restic', '0.18.1', 57, Math.round(47 * MiB)),
+    img('f2a8d6c4e0b39751', 'getmeili/meilisearch', 'v1.24', 41, Math.round(152 * MiB), [
+      'notes-search-1',
+    ]),
+    img('0e9c7b5a3f1d8264', 'restic/restic', '0.18.1', 57, Math.round(47 * MiB), [
+      'backup-nightly',
+    ]),
   ],
 };

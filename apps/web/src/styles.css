@@ -2540,6 +2540,35 @@ code {
   font-family: var(--font-mono);
 }
 
+/* Size lines up on the right; Delete, when there is one, sits after it. */
+.images-table .images-table__size {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* In use: a solid dot in the status green, which means good everywhere (ADR-0017). The column's
+   heading is the word; the dot's title and hidden text name the Containers. */
+.images-table .images-table__in-use {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+.image-in-use {
+  display: inline-flex;
+  align-items: center;
+  block-size: 1lh;
+}
+
+.image-in-use__dot {
+  display: inline-block;
+  inline-size: 0.7em;
+  block-size: 0.7em;
+  border-radius: 50%;
+  background: var(--color-ok);
+  /* Drawn in forced-colours mode too, where backgrounds are dropped. */
+  forced-color-adjust: none;
+}
+
 /* The same size as the name beside it, not the smaller inline code size. */
 .images-table code {
   font-family: var(--font-mono);
@@ -2586,9 +2615,17 @@ code {
     font-weight: 600;
   }
 
-  .images-table td::before {
+  .images-table td[data-label]::before {
     content: attr(data-label) ': ';
     color: var(--color-text-muted);
+  }
+
+  .images-table .images-table__size {
+    text-align: start;
+  }
+
+  .images-table .images-table__actions:not(:empty) {
+    padding-block-start: var(--space-1);
   }
 }
 

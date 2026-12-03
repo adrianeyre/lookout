@@ -243,6 +243,26 @@ export class FakeDocker implements DockerClient {
     return [...all.values()];
   }
 
+  /** The Image IDs removeImage deleted, in order. */
+  readonly removedImages: string[] = [];
+
+  /**
+   * Like Docker without force: an Image any Container, running or stopped, was created from
+   * cannot be removed. Only Images set in `images` can be.
+   */
+  async removeImage(id: string): Promise<void> {
+    this.#assertAvailable();
+    const user = [...this.#containers.values()].find((c) => c.imageId === id);
+    if (user) {
+      throw dockerError(
+        409,
+        `conflict: unable to delete ${id.slice(7, 19)} (must be forced) - image is being used by container ${user.id}`,
+      );
+    }
+    if (!this.images.delete(id)) throw dockerError(404, `No such image: ${id}`);
+    this.removedImages.push(id);
+  }
+
   /** Set to answer diskUsage with this report; null makes one up from the Containers. */
   diskUsageReport: DiskUsageReport | null = null;
   /** How long diskUsage takes, so a test can see "Measure now" running. */

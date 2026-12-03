@@ -458,6 +458,13 @@ export class EngineDockerClient implements DockerClient {
     await this.#call('DELETE', `/volumes/${encodeURIComponent(name)}`, { force: false });
   }
 
+  async removeImage(id: string): Promise<void> {
+    // By ID only, so the socket proxy can allow exactly that (ADR-0011), and never forced
+    // (ADR-0017): Docker refuses an Image any Container, running or stopped, uses.
+    if (!/^sha256:[0-9a-f]{64}$/.test(id)) throw new Error(`Not an Image ID: ${id}`);
+    await this.#call('DELETE', `/images/${id}`, { force: false, noprune: false });
+  }
+
   async listImages(): Promise<EngineImage[]> {
     const raw = await this.#call<
       | {
