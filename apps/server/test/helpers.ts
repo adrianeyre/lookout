@@ -57,6 +57,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     tlsCriticalDays: 7,
     folderScanHours: 0,
     dataDir: null,
+    nvmDir: '/home/test/.nvm',
+    softwarePackages: [],
     ...overrides,
   };
 }

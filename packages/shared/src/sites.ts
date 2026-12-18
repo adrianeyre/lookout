@@ -108,6 +108,20 @@ export interface SitesSnapshot {
    * checks were already taken (LOOKOUT_SITES first, #104). Absent or 0 when none.
    */
   notChecked?: number;
+  /**
+   * Running Containers that publish a port but name no Hosted Site: no `lookout.url` label,
+   * no Traefik router and not otherwise discovered (#37). A hint, as such a web app silently
+   * does not appear. Absent or empty when there are none.
+   */
+  unmonitored?: UnmonitoredContainer[];
+}
+
+/** A running Container that publishes ports on the Host but is not checked as a Hosted Site. */
+export interface UnmonitoredContainer {
+  id: string;
+  name: string;
+  /** Its TCP ports published on the Host, lowest first. */
+  ports: number[];
 }
 
 /** The most Hosted Sites Lookout checks, LOOKOUT_SITES first (#104). */

@@ -11,6 +11,7 @@ import {
   type StatsOverview,
   type SiteStatus,
   type TlsThresholds,
+  type UnmonitoredContainer,
 } from '@lookout/shared';
 import { postJson } from '../api.ts';
 import { FlagBadge, HealthBadge, StateBadge } from '../components/ContainerBits.tsx';
@@ -321,6 +322,46 @@ function Filters({
   );
 }
 
+/**
+ * Running Containers that publish ports but are not checked as Hosted Sites (#37): a web app
+ * with no Traefik router, `lookout.url` label or LOOKOUT_SITES entry silently does not appear.
+ */
+export function NotMonitored({ containers }: { containers: UnmonitoredContainer[] | undefined }) {
+  if (!containers || containers.length === 0) return null;
+  return (
+    <section
+      className="notice not-monitored"
+      data-testid="not-monitored"
+      aria-labelledby="not-monitored-title"
+    >
+      <h2 className="not-monitored__title" id="not-monitored-title">
+        Not monitored
+      </h2>
+      <p className="muted">
+        {containers.length === 1
+          ? 'This running Container publishes'
+          : 'These running Containers publish'}{' '}
+        a port but no Hosted Site is checked for {containers.length === 1 ? 'it' : 'them'}.
+      </p>
+      <ul className="not-monitored__list">
+        {containers.map((container) => (
+          <li key={container.id} data-testid="not-monitored-container">
+            <Link href={containerPath(container.id)}>{container.name}</Link>{' '}
+            <span className="muted">
+              {container.ports.length === 1 ? 'port' : 'ports'} {container.ports.join(', ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted">
+        To check one, add a <code>lookout.url</code> label to its Container, such as{' '}
+        <code>lookout.url: &quot;http://localhost:{containers[0]!.ports[0]}/&quot;</code>, or list
+        its URL in <code>LOOKOUT_SITES</code>.
+      </p>
+    </section>
+  );
+}
+
 /** Hosted Sites with their latest checks, Flagged ones first (PRD §14). */
 export function SiteList({
   sites,
@@ -338,12 +379,16 @@ export function SiteList({
   const { tls } = sites.settings;
   if (sites.sites.length === 0) {
     return (
-      <div className="notice" data-testid="sites-empty">
-        <p>
-          <strong>No Hosted Sites.</strong> Lookout lists websites from Traefik router labels, a{' '}
-          <code>lookout.url</code> label on a Container, or the <code>LOOKOUT_SITES</code> setting.
-        </p>
-      </div>
+      <>
+        <div className="notice" data-testid="sites-empty">
+          <p>
+            <strong>No Hosted Sites.</strong> Lookout lists websites from Traefik router labels, a{' '}
+            <code>lookout.url</code> label on a Container, or the <code>LOOKOUT_SITES</code>{' '}
+            setting.
+          </p>
+        </div>
+        <NotMonitored containers={sites.unmonitored} />
+      </>
     );
   }
   const shown = sortSites(filterSites(sites.sites, filters, now, tls), now, tls);
@@ -377,6 +422,7 @@ export function SiteList({
           ))}
         </ul>
       )}
+      <NotMonitored containers={sites.unmonitored} />
     </>
   );
 }

@@ -3,7 +3,7 @@
  * screenshots (PRD WEB-6). There is no server behind it: the live stream, the page-scoped
  * streams and the API are all answered here, so it cannot show a real Host or Container.
  *
- * Open /screenshots/index.html?page=host|folders|memory|containers|detail|websites|site|settings under Vite (`pnpm screenshots`
+ * Open /screenshots/index.html?page=host|folders|memory|containers|detail|websites|site|software|settings under Vite (`pnpm screenshots`
  * does this).
  */
 import { StrictMode, useState } from 'react';
@@ -17,6 +17,7 @@ import { HostPage } from '../src/pages/HostPage.tsx';
 import { MemoryPage } from '../src/pages/MemoryPage.tsx';
 import { SettingsPage } from '../src/pages/SettingsPage.tsx';
 import { SiteStatsPage } from '../src/pages/SiteStatsPage.tsx';
+import { SoftwarePage } from '../src/pages/SoftwarePage.tsx';
 import { WebsitesPage } from '../src/pages/WebsitesPage.tsx';
 import '../src/styles.css';
 import {
@@ -31,6 +32,7 @@ import {
   SETTINGS,
   SITES,
   SNAPSHOT,
+  SOFTWARE,
   STATS,
   STATS_OVERVIEW,
   STATS_SITE_ID,
@@ -96,6 +98,7 @@ window.fetch = async (input) => {
   if (url === '/api/volumes') return json(VOLUMES);
   if (url === '/api/images') return json(IMAGES);
   if (url === '/api/memory/detail') return json(MEMORY_DETAIL);
+  if (url === '/api/software') return json(SOFTWARE);
   if (url.startsWith('/api/folders/detail?')) {
     const folder = new URLSearchParams(url.split('?')[1]).get('path');
     if (folder === FOLDER_DETAIL.path) return json(FOLDER_DETAIL);
@@ -108,7 +111,15 @@ window.fetch = async (input) => {
 };
 
 type HarnessPage =
-  'host' | 'folders' | 'memory' | 'containers' | 'detail' | 'websites' | 'site' | 'settings';
+  | 'host'
+  | 'folders'
+  | 'memory'
+  | 'containers'
+  | 'detail'
+  | 'websites'
+  | 'site'
+  | 'software'
+  | 'settings';
 const PAGES: readonly HarnessPage[] = [
   'host',
   'folders',
@@ -117,6 +128,7 @@ const PAGES: readonly HarnessPage[] = [
   'detail',
   'websites',
   'site',
+  'software',
   'settings',
 ];
 
@@ -137,6 +149,7 @@ function Harness({ page }: { page: HarnessPage }) {
           {page === 'detail' && <ContainerDetailPage id={DETAIL_ID} />}
           {page === 'websites' && <WebsitesPage />}
           {page === 'site' && <SiteStatsPage id={STATS_SITE_ID} />}
+          {page === 'software' && <SoftwarePage />}
           {page === 'settings' && <SettingsPage />}
         </Layout>
       </EventSourceContext.Provider>

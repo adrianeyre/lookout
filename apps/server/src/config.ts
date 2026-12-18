@@ -1,7 +1,9 @@
 import { isIP } from 'node:net';
 import path from 'node:path';
 import {
+  DPKG_PACKAGE_NAME,
   PRIVATE_FOLDERS,
+  isDockerPackage,
   STATS_RETENTION_DEFAULT_DAYS,
   STATS_RETENTION_MAX_DAYS,
   STATS_RETENTION_MIN_DAYS,
@@ -60,7 +62,18 @@ export interface Config {
    * can only be changed in .env.
    */
   dataDir: string | null;
+  /**
+   * LOOKOUT_NVM_DIR: the nvm folder on the Host, read under the Host root for the Software
+   * page's Node, npm and pnpm (#35). Only its version folders, aliases and the npm and pnpm
+   * package.json files are read.
+   */
+  nvmDir: string;
+  /** LOOKOUT_SOFTWARE: dpkg packages the Software page lists besides its built-in ones. */
+  softwarePackages: string[];
 }
+
+/** Where nvm keeps Node on the Host unless LOOKOUT_NVM_DIR says otherwise (#35). */
+export const DEFAULT_NVM_DIR = '/home/adrian/.nvm';
 
 export class ConfigError extends Error {
   override name = 'ConfigError';
@@ -213,6 +226,12 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     problems.push(`LOOKOUT_DATA_DIR must be an absolute path (got "${dataDir}")`);
   }
 
+  const nvmDir = read('LOOKOUT_NVM_DIR', DEFAULT_NVM_DIR)!;
+  if (!nvmDir.startsWith('/') || nvmDir.split('/').includes('..') || /[\0\n\r]/.test(nvmDir)) {
+    problems.push(`LOOKOUT_NVM_DIR must be an absolute path without .. (got "${nvmDir}")`);
+  }
+  const softwarePackages = packageList(read('LOOKOUT_SOFTWARE') ?? '', problems);
+
   // Never echo secret values in error messages.
   const passwordHash = read('LOOKOUT_PASSWORD_HASH');
   if (passwordHash === undefined) {
@@ -275,7 +294,30 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     tlsCriticalDays,
     folderScanHours,
     dataDir,
+    nvmDir,
+    softwarePackages,
   };
+}
+
+/**
+ * LOOKOUT_SOFTWARE: comma-separated dpkg package names. Docker's own packages are refused:
+ * the Docker page covers the engine, and the Software page never lists it (#35).
+ */
+function packageList(value: string, problems: string[]): string[] {
+  const names: string[] = [];
+  for (const raw of value.split(',').map((part) => part.trim())) {
+    if (raw === '') continue;
+    if (!DPKG_PACKAGE_NAME.test(raw) || raw.length > 128) {
+      problems.push(`LOOKOUT_SOFTWARE: "${raw.slice(0, 128)}" is not a dpkg package name`);
+    } else if (isDockerPackage(raw)) {
+      problems.push(
+        `LOOKOUT_SOFTWARE: "${raw}" is part of Docker, which the Docker page covers instead`,
+      );
+    } else if (!names.includes(raw)) {
+      names.push(raw);
+    }
+  }
+  return names;
 }
 
 /**

@@ -1,3 +1,4 @@
+import type { PublishedPort } from '@lookout/shared';
 import { describe, expect, it } from 'vitest';
 import { makeContainer } from '../../test-support/fake-docker.ts';
 import { summaryOf } from '../docker/parse.ts';
@@ -7,6 +8,7 @@ import {
   traefikRouterIsHttps,
   traefikRuleHosts,
   type SkippedSite,
+  unmonitoredContainers,
 } from './discovery.ts';
 
 const container = (name: string, labels: Record<string, string>) =>
@@ -267,5 +269,74 @@ describe('discoverSites: what labels may make Lookout check (#103, #104, #121)',
       container: 'long',
       reason: 'lookout.url names a URL over 2048 characters',
     });
+  });
+});
+
+describe('unmonitoredContainers (#37)', () => {
+  const tcp = (port: number): PublishedPort => ({
+    privatePort: port,
+    publicPort: port,
+    protocol: 'tcp',
+    ip: null,
+  });
+  const make = (
+    name: string,
+    options: {
+      labels?: Record<string, string>;
+      ports?: PublishedPort[];
+      state?: 'running' | 'exited';
+    } = {},
+  ) =>
+    summaryOf(
+      makeContainer({
+        id: `id-${name}`,
+        name,
+        labels: options.labels ?? {},
+        ports: options.ports ?? [],
+        state: options.state ?? 'running',
+      }),
+    );
+
+  it('lists running Containers that publish a port and name no Hosted Site', () => {
+    const containers = [
+      make('wizzaroo', { ports: [tcp(3000), tcp(3001), tcp(3000)] }),
+      make('api', { ports: [tcp(8080)] }),
+    ];
+    expect(unmonitoredContainers(containers, discoverSites(containers, []).sites)).toEqual([
+      { id: 'id-api', name: 'api', ports: [8080] },
+      { id: 'id-wizzaroo', name: 'wizzaroo', ports: [3000, 3001] },
+    ]);
+  });
+
+  it('leaves out discovered Hosted Sites, labelled Containers and those without published ports', () => {
+    const containers = [
+      make('blog', { ports: [tcp(8080)], labels: { 'lookout.url': 'http://blog.example/' } }),
+      make('shop', {
+        ports: [tcp(8081)],
+        labels: { 'traefik.http.routers.shop.rule': 'Host(`shop.example`)' },
+      }),
+      // A Traefik router with no usable host still counts as labelled.
+      make('odd', {
+        ports: [tcp(8082)],
+        labels: { 'traefik.http.routers.odd.rule': 'PathPrefix(`/`)' },
+      }),
+      // An invalid lookout.url is still a label the operator set.
+      make('typo', { ports: [tcp(8083)], labels: { 'lookout.url': 'ftp://typo/' } }),
+      make('db'),
+      make('internal', {
+        ports: [{ privatePort: 5432, publicPort: null, protocol: 'tcp', ip: null }],
+      }),
+      make('dns', { ports: [{ privatePort: 53, publicPort: 53, protocol: 'udp', ip: null }] }),
+      make('stopped', { ports: [tcp(9000)], state: 'exited' }),
+    ];
+    expect(unmonitoredContainers(containers, discoverSites(containers, []).sites)).toEqual([]);
+  });
+
+  it('leaves out a Container that serves a LOOKOUT_SITES URL it also names', () => {
+    const containers = [
+      make('cdn', { ports: [tcp(8443)], labels: { 'lookout.url': 'https://cdn.example/' } }),
+    ];
+    const { sites } = discoverSites(containers, ['https://cdn.example/']);
+    expect(unmonitoredContainers(containers, sites)).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
+import { createReadStream } from 'node:fs';
 import { readFile, readdir, realpath, stat, statfs } from 'node:fs/promises';
+import { createInterface } from 'node:readline';
 import path from 'node:path';
 
 /**
@@ -58,6 +60,19 @@ export class HostRoot {
       return await readdir(await this.resolve(hostPath));
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * A Host text file's lines, read as a stream so a large file (apt's package lists) is never
+   * held whole. Throws, as readText does, if the file cannot be opened.
+   */
+  async *readLines(hostPath: string): AsyncGenerator<string> {
+    const stream = createReadStream(await this.resolve(hostPath), { encoding: 'utf8' });
+    try {
+      yield* createInterface({ input: stream, crlfDelay: Infinity });
+    } finally {
+      stream.destroy();
     }
   }
 

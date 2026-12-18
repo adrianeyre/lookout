@@ -226,9 +226,12 @@ describe('R1: no route, label or setting feeds a path into HostRoot', () => {
       .filter((name) => /ROOT|PATH|DIR|FILE|MOUNT/.test(name!));
     // LOOKOUT_DATA_DIR is a path inside Lookout's own Container (its volume for a password
     // changed in Settings), never the Host's: it must be absolute too, and never reaches HostRoot.
-    expect(pathSettings).toEqual(['LOOKOUT_HOST_ROOT', 'LOOKOUT_DATA_DIR']);
+    // LOOKOUT_NVM_DIR (#35) is operator config naming nvm's folder on the Host: absolute, with
+    // no .., and only ever read through HostRoot, which refuses anything outside the Host root.
+    expect(pathSettings).toEqual(['LOOKOUT_HOST_ROOT', 'LOOKOUT_DATA_DIR', 'LOOKOUT_NVM_DIR']);
     expect(source).toMatch(/LOOKOUT_HOST_ROOT must be an absolute path/);
     expect(source).toMatch(/LOOKOUT_DATA_DIR must be an absolute path/);
+    expect(source).toMatch(/LOOKOUT_NVM_DIR must be an absolute path without \.\./);
     const store = readFileSync(path.join(REPO, 'apps/server/src/auth/password-store.ts'), 'utf8');
     expect(store).not.toMatch(/HostRoot|hostRoot/);
   });

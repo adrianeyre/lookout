@@ -83,6 +83,7 @@ export {
   type SiteStatus,
   type SitesSettings,
   type SitesSnapshot,
+  type UnmonitoredContainer,
   type TlsCertificate,
   type TlsLevel,
   type TlsThresholds,
@@ -157,3 +158,17 @@ export {
   type ImageDeleteRequest,
   type ImagesSnapshot,
 } from './images.ts';
+export {
+  APT_LISTS_STALE_MS,
+  DPKG_PACKAGE_NAME,
+  SOFTWARE_CACHE_MS,
+  SOFTWARE_PATH,
+  isDockerPackage,
+  type SoftwareCandidate,
+  type SoftwareEntry,
+  type SoftwareKind,
+  type SoftwareSnapshot,
+  type SoftwareSource,
+  type SoftwareState,
+  type SoftwareVersion,
+} from './software.ts';

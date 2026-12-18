@@ -8,6 +8,7 @@ export type Route =
   | { name: 'container'; id: string }
   | { name: 'websites' }
   | { name: 'site'; id: string }
+  | { name: 'software' }
   | { name: 'settings' }
   | { name: 'login' };
 
@@ -18,6 +19,7 @@ export const PATHS = {
   memory: '/memory',
   containers: '/containers',
   websites: '/websites',
+  software: '/software',
   settings: '/settings',
   login: '/login',
 } as const;
@@ -57,6 +59,7 @@ export function routeFor(location: string): Route | null {
   }
   if (path === '/containers') return { name: 'containers' };
   if (path === '/websites') return { name: 'websites' };
+  if (path === '/software') return { name: 'software' };
   if (path === '/settings') return { name: 'settings' };
   if (path === '/login') return { name: 'login' };
   const container = /^\/containers\/([^/]+)$/.exec(path);
