@@ -141,6 +141,42 @@ test.describe('Websites', () => {
     await expect(page).toHaveURL(/\/websites$/);
   });
 
+  test('hints at a running Container that publishes a port but is not monitored (#37)', async ({
+    page,
+  }) => {
+    await openWebsites(page);
+    await expect(page.getByTestId('site-row')).toHaveCount(2);
+    // The fixtures' only Container with a published port is shop-web-1, a Hosted Site.
+    await expect(page.getByTestId('not-monitored')).toHaveCount(0);
+    await dockerControl(E2E_PORT, 'upsert', {
+      container: {
+        id: 'c0ffee0000b1',
+        name: 'wizzaroo',
+        image: 'wizzaroo:1',
+        ports: [{ privatePort: 3000, publicPort: 3000, protocol: 'tcp', ip: '0.0.0.0' }],
+      },
+      action: 'start',
+    });
+    const hint = page.getByTestId('not-monitored');
+    await expect(hint.getByTestId('not-monitored-container')).toHaveText(['wizzaroo port 3000']);
+    await expect(hint).toContainText('lookout.url');
+    await expect(page.getByTestId('site-row')).toHaveCount(2);
+
+    // Labelled, it becomes a Hosted Site and leaves the hint.
+    await dockerControl(E2E_PORT, 'upsert', {
+      container: {
+        id: 'c0ffee0000b1',
+        name: 'wizzaroo',
+        image: 'wizzaroo:1',
+        ports: [{ privatePort: 3000, publicPort: 3000, protocol: 'tcp', ip: '0.0.0.0' }],
+        labels: { 'lookout.url': 'http://localhost:3000/' },
+      },
+      action: 'update',
+    });
+    await expect(page.getByTestId('site-row')).toHaveCount(3);
+    await expect(page.getByTestId('not-monitored')).toHaveCount(0);
+  });
+
   test('filters fit 360px with no horizontal scroll', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await openWebsites(page);

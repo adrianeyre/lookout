@@ -31,6 +31,8 @@ Website: [lookout.adrianeyre.co.uk](https://lookout.adrianeyre.co.uk) · Reposit
 - **Container detail:** Image and digest, command, environment variables (masked until you reveal one), mounts, networks, labels and restart history. Passwords and tokens in the command, labels and mount paths are masked too, each revealed on its own.
 - **Live logs:** stdout and stderr interleaved, follow mode, timestamps, and search with highlighted matches.
 - **Websites:** every Hosted Site the Host serves (found from Traefik labels, a `lookout.url` label or `LOOKOUT_SITES`), checked every minute: up, slow or down, the status code, response time, TLS certificate expiry, and the state of the Container behind it. Down sites and certificates about to expire are **Flagged**.
+- **Not monitored hint:** running Containers that publish a port but have no `lookout.url` label or Traefik router are listed under the Websites page, with how to add the label, so a web app never silently goes unchecked.
+- **Software:** notable software installed on the Host and the versions it runs (OS, kernel, every Node from nvm with its npm and pnpm, Python, git, gh, OpenSSH, snapd, ufw, and any dpkg package you add), with sshd's running state, ufw's enabled state, and an **update available** badge when apt's package lists offer a newer version. Read from the Host's files, never by running anything on it. Docker is left to the Docker page.
 - **Site Stats:** each Hosted Site's visitors, page views, bots, status codes and response times from your reverse proxy's access logs, plus uptime, certificate expiry, and its disk and Docker space, kept as daily totals for 90 days and drawn as charts on its own page. The Host page adds Docker's disk usage, with what could be reclaimed.
 - **Container Actions with guard-rails:** start, stop and restart (with confirmation), and remove stopped Containers (type the name to confirm). Lookout never touches its own Container, never removes volumes and never force-removes. There is deliberately no shell.
 - **Largest folders.** The ten folders using the most disc space, anywhere on the Host, as a pie chart and a list, each with a bar of its share of its disc. Scanned gently every 6 hours, or when you ask; folders Lookout cannot read are counted and named as left out.
@@ -51,7 +53,7 @@ curl -fsSLO https://raw.githubusercontent.com/adrianeyre/lookout/main/compose.ya
 
 # 1. Choose a password. This prints a LOOKOUT_PASSWORD_HASH=… line, with each $ already
 #    written as $$ for Compose: copy it into .env.
-docker run --rm -it ghcr.io/adrianeyre/lookout:1.0 hash-password --env
+docker run --rm -it ghcr.io/adrianeyre/lookout:1.8 hash-password --env
 nano .env
 
 # 2. A secret for signing session cookies, and the Docker socket's group.
@@ -108,6 +110,13 @@ Hosted Sites ([Websites](#websites)):
 | `LOOKOUT_TLS_CRITICAL_DAYS`           | `7`      | Red within this many days. Must be lower than the warn days.                                                                                                                                                                                                                |
 | `LOOKOUT_FOLDER_SCAN_HOURS`           | `6`      | How often the Host's largest folders are scanned, 0 to 168 hours. 0 scans only when you press Scan now.                                                                                                                                                                     |
 
+Software ([Software](#software)):
+
+| Variable           | Default             | What it does                                                                                                                                                                                                        |
+| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOOKOUT_NVM_DIR`  | `/home/adrian/.nvm` | nvm's folder on the Host, read under `LOOKOUT_HOST_ROOT` for Node, npm and pnpm. An absolute path without `..`. Lookout's user must be able to reach it (see [Software](#software)); if it cannot, they are hidden. |
+| `LOOKOUT_SOFTWARE` | _(none)_            | More dpkg packages to list, comma-separated, such as `nginx,postgresql-client`. Packages that are not installed are hidden. Docker's own packages (`docker-*`, `containerd*`) are refused.                          |
+
 Site Stats ([Site Stats](#site-stats)):
 
 | Variable                       | Default  | What it does                                                                                                                                                                           |
@@ -127,7 +136,29 @@ A Hosted Site from a label is linked to its Container, so "the site is down and 
 
 Every check is one `GET` that does not follow redirects. A response below 500 is **up** (a 401 or a redirect is up), slower than `LOOKOUT_SITE_SLOW_MS` is **slow**, and a 5xx, timeout, refused connection, DNS error or TLS error is **down**. For `https` sites the certificate's expiry, issuer and hostname are checked as well. A short-lived certificate, one whose whole lifetime is under about six weeks (Caddy's local CA issues 12-hour ones, and Let's Encrypt offers 6-day ones), is judged by its lifetime rather than the days: amber with a third of it left, when it should already have been renewed, and red with a sixth left. So a certificate that renews itself is never Flagged just for being short-lived. Down sites and certificates at red are **Flagged** and sorted first, and the header shows `Sites: 6 up · 1 down` on every page. **Check now** rechecks one site straight away. The latest results are kept in memory, like the sparklines; [Site Stats](#site-stats) keep daily uptime totals.
 
+**Not monitored.** A web app with no Traefik router, `lookout.url` label or `LOOKOUT_SITES` entry is not a Hosted Site, so it would silently not appear. Below the list, **Not monitored** names every running Container that publishes a TCP port on the Host but has neither label, with its ports and a link to it. Add `lookout.url: "http://localhost:3000/"` (its own URL) to its Container to check it, or list the URL in `LOOKOUT_SITES`. Containers that are already Hosted Sites, and those that publish no port, are not listed.
+
 **Checks connect to the Host itself** (`127.0.0.1`), sending the site's hostname in the request and the TLS handshake, so they work without hairpin NAT or split DNS ([ADR-0010](docs/architectural-decision-record/0010-hosted-sites-checked-from-the-host.md)). That means they cannot see DNS or port-forwarding faults outside the Host. To check a Container's sites through their public URL instead, label it `lookout.check: public`. Lookout never sends alerts; it is a dashboard.
+
+## Software
+
+The **Software** page lists notable software installed on the Host and the versions it runs. Lookout runs in a Container as an unprivileged user with no capabilities, so it never runs a Host binary: every version is read from the Host's own files through the read-only `/host` mount.
+
+| Entry                                                                     | Read from                                                                                                                                         |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OS                                                                        | `/etc/os-release`                                                                                                                                 |
+| Linux kernel                                                              | `/proc/sys/kernel/osrelease`                                                                                                                      |
+| Node.js, npm, pnpm                                                        | `LOOKOUT_NVM_DIR`: every installed Node version, nvm's `default` marked, and the `package.json` of the npm and pnpm installed globally under each |
+| Python 3, git, gh, OpenSSH client and server, ufw, and `LOOKOUT_SOFTWARE` | dpkg's `/var/lib/dpkg/status`                                                                                                                     |
+| snapd                                                                     | dpkg, plus the snapd snap's `/snap/snapd/current/meta/snap.yaml`, since snapd runs the newer of the two                                           |
+
+- **Versions** are shown plainly (`2.53.0`), with the full Debian version (`1:2.53.0-1ubuntu1`) in a tooltip. Each entry names where it was read from.
+- **Pills:** OpenSSH server shows **running** or **stopped**, from whether an `sshd` process is in the Host's `/proc`. ufw shows **enabled** or **disabled**, from `ENABLED=` in `/etc/ufw/ufw.conf`. Other entries get none.
+- **Updates:** an apt entry shows **update available** with the newer version when apt's package lists (`/var/lib/apt/lists/*_Packages`, readable without root) offer one for its architecture. Pins and phased updates are not applied, so it is the newest on offer. When the lists are missing or more than 30 days old (`apt update` has not run), no badge is shown and the page says why. Node, npm and pnpm are not checked for updates, as that would mean calls to the internet.
+- **Hidden, never broken:** what is not installed is hidden, and a missing or unreadable file hides only its own entries.
+- **Not listed:** Docker, and software that only exists inside Containers (their Images are on the Docker page).
+- **Refresh:** the list is read when the page asks and kept for an hour on the server; **Refresh** reads the Host again straight away.
+- **Reaching nvm:** nvm lives in your home folder, which Lookout's user (UID 65532) usually cannot enter. `chmod o+x ~` lets it pass through your home to `~/.nvm` without being able to list or read anything else there; otherwise Node, npm and pnpm are hidden. Lookout only reads nvm's version folders, its `alias` files and the npm and pnpm `package.json` files.
 
 ## Site Stats
 
@@ -192,7 +223,7 @@ Lookout is built for one person watching their own server over a private network
 - **LAN or VPN only, never public.** Set `LOOKOUT_BIND_ADDRESS` to your [Tailscale](https://tailscale.com) address (`tailscale ip -4`) or a LAN address. Do not port-forward it, do not publish it through a tunnel or a public reverse proxy, and do not bind `0.0.0.0` on a Host with a public interface. With `network_mode: host`, the bind address is what decides who can connect.
 - **No TLS of its own.** A VPN such as Tailscale encrypts the connection. If you put Lookout behind your own HTTPS proxy on the private network, add the name you reach it by to `LOOKOUT_HOSTNAMES`; the cookie becomes `Secure` when the proxy sends `X-Forwarded-Proto: https` (Caddy and Traefik do; with nginx add `proxy_set_header X-Forwarded-Proto $scheme;`), or always with `LOOKOUT_SECURE_COOKIE=true`.
 - **What protects it:** one Argon2id-hashed password; signed `HttpOnly`, `SameSite=Strict` session cookies that expire after `LOOKOUT_SESSION_IDLE_DAYS` idle and `LOOKOUT_SESSION_MAX_DAYS` in all, and end when Lookout restarts or the password changes; 5 failed logins per 15 minutes per address (an IPv6 /64 counts as one), with at most 4 password checks running at once; answers only when the request's `Host` is an IP address, `localhost` or a name in `LOOKOUT_HOSTNAMES` (anything else, such as a rebound DNS name, gets 421); an `Origin` check on every request that changes something; a strict Content Security Policy; environment values, and passwords or tokens in the command, labels and mounts, masked until revealed one at a time, with Lookout's own never revealed; the Host filesystem mounted read-only; and Container Actions limited to start, stop, restart and remove, never on Lookout itself ([ADR-0005](docs/architectural-decision-record/0005-container-actions-without-shell.md)).
-- **Running as non-root.** The Image runs as the unprivileged `lookout` user, UID and GID 65532, a user no Host account uses, with only the Docker socket's group added. Through the read-only `/host` mount it can read only what any user on the Host may, never your own home (`~/.ssh`, `~/.docker`). `compose.yaml` also drops every capability, forbids new privileges, makes Lookout's filesystem read-only (except the `lookout-data` volume, which holds only a password hash chosen in Settings) and caps its memory at 256 MiB. That keeps a bug in Lookout from running as root inside its Container or reading your files, but it does **not** make Docker access any less root-equivalent. If a filesystem's mount point is only readable by root, its disk space is not shown, and folders only root or their owner may list are left out of Largest folders: that is the price of not reading what is not Lookout's to read. Do not run Lookout as root.
+- **Running as non-root.** The Image runs as the unprivileged `lookout` user, UID and GID 65532, a user no Host account uses, with only the Docker socket's group added. Through the read-only `/host` mount it can read only what any user on the Host may, never your own home (`~/.ssh`, `~/.docker`); the Software page reads only nvm's version files under `LOOKOUT_NVM_DIR`, and only if you let Lookout's user pass through your home to it. `compose.yaml` also drops every capability, forbids new privileges, makes Lookout's filesystem read-only (except the `lookout-data` volume, which holds only a password hash chosen in Settings) and caps its memory at 256 MiB. That keeps a bug in Lookout from running as root inside its Container or reading your files, but it does **not** make Docker access any less root-equivalent. If a filesystem's mount point is only readable by root, its disk space is not shown, and folders only root or their owner may list are left out of Largest folders: that is the price of not reading what is not Lookout's to read. Do not run Lookout as root.
 - **Lookout warns about a public bind address.** If `LOOKOUT_BIND_ADDRESS` is `0.0.0.0`, `::` or an address that is not loopback, private (RFC 1918 or IPv6 ULA), link-local or Tailscale's (`100.64.0.0/10`), Lookout logs a warning naming it at start.
 - **Hosted Site checks.** URLs come only from `LOOKOUT_SITES` and Container labels; nothing in the UI or API takes a URL. A label may come from whoever published the Image, not from you, so a label URL is checked at the Host only on port 80, 443 or a port its Container publishes, a `lookout.check: public` check never connects to a private, loopback or cloud-metadata address, and one Container's labels name at most 20 Hosted Sites, after every `LOOKOUT_SITES` entry. List any other URL in `LOOKOUT_SITES`. Response bodies are never read, and TLS verification is never turned off ([v1.1 security review](docs/security-review-v1.1.md), [ADR-0010](docs/architectural-decision-record/0010-hosted-sites-checked-from-the-host.md)).
 - **Deleting volumes.** Only a volume no Container (running or stopped) mounts, checked by the server just before, with the name typed to confirm, the session and `Origin` checks, one at a time, and never forced. Anyone signed in can do it, so treat it like Container Actions ([ADR-0015](docs/architectural-decision-record/0015-unused-volumes-can-be-deleted.md)).
@@ -237,10 +268,10 @@ To move to a new minor version, change the tag in `compose.yaml` and read its [r
 A tag such as `:1.0` moves with every patch release. Every Image the workflows push from this public repository carries signed build provenance (GitHub keeps attestations for private repositories only on its Enterprise plan, so Images built before the repository went public have none), so you can check that the one you pulled was built from this repository by its own workflow before you run it (needs the [GitHub CLI](https://cli.github.com)):
 
 ```sh
-gh attestation verify oci://ghcr.io/adrianeyre/lookout:1.0 --owner adrianeyre
+gh attestation verify oci://ghcr.io/adrianeyre/lookout:1.8 --owner adrianeyre
 ```
 
-To run exactly the Image you verified, pin it by digest in `compose.yaml` (`image: ghcr.io/adrianeyre/lookout:1.0@sha256:…`, the digest `docker compose pull` printed), and change the pin when you upgrade.
+To run exactly the Image you verified, pin it by digest in `compose.yaml` (`image: ghcr.io/adrianeyre/lookout:1.8@sha256:…`, the digest `docker compose pull` printed), and change the pin when you upgrade.
 
 ## Troubleshooting
 
@@ -266,6 +297,14 @@ These come from the [screenshot harness](apps/web/screenshots/), which renders t
 
 <p>
   <img src="docs/images/site-stats-light-desktop.png" alt="Site Stats for notes.example.net over 7 days: visitors, page views and requests, humans and bots, status codes, response time and uptime." width="100%" />
+</p>
+
+<p>
+  <img src="docs/images/software-light-desktop.png" alt="The Software page: the OS, kernel, Node versions from nvm with npm and pnpm, Python, git, gh, OpenSSH with sshd running, snapd and ufw disabled, each with where it was read from, and update available badges on git and gh." width="100%" />
+</p>
+
+<p>
+  <img src="docs/images/websites-not-monitored-dark-desktop.png" alt="The Websites page's Not monitored hint: a running Container that publishes port 8090 but is not checked, with how to add a lookout.url label." width="100%" />
 </p>
 
 <p>

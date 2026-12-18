@@ -14,6 +14,7 @@ import {
   LIVE_STREAM_PATH,
   LOG_TAIL_OPTIONS,
   SITE_ID,
+  SOFTWARE_PATH,
   STATS_MEASURE_PATH,
   STATS_PATH,
   VOLUMES_PATH,
@@ -42,6 +43,7 @@ import {
   type SecretValue,
   type SessionInfo,
   type SiteStats,
+  type SoftwareSnapshot,
   type SitesSnapshot,
   type StatsOverview,
   type ImagesSnapshot,
@@ -77,6 +79,7 @@ import { DiskReader } from './metrics/disks.ts';
 import { HostSampler } from './sampler.ts';
 import type { SiteChecker } from './sites/check.ts';
 import { SiteMonitor } from './sites/monitor.ts';
+import { SoftwareService } from './software/service.ts';
 import { StatsService } from './stats/service.ts';
 import { loadStaticFiles } from './static.ts';
 
@@ -250,6 +253,7 @@ const PAGES = [
   '/containers/:id',
   '/websites',
   '/websites/:id',
+  '/software',
   '/settings',
 ];
 
@@ -374,6 +378,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   );
   // Container Hosted Sites follow the Container list, which follows Docker events.
   store.subscribe((snapshot) => siteMonitor.updateContainers(snapshot));
+  // Notable software on the Host (#35): read from its files when asked, kept for an hour.
+  const software = new SoftwareService({
+    hostRoot,
+    nvmDir: config.nvmDir,
+    packages: config.softwarePackages,
+    now,
+  });
   const volumes = new VolumeService(docker, app.log, now);
   const images = new ImageService(docker, app.log);
   // Site Stats (ADR-0013, ADR-0014): visitors, uptime and sizes, kept as daily totals.
@@ -949,6 +960,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
     return outcome.site satisfies HostedSite;
   });
+
+  // The Software page (#35): the cached list, read again once it is an hour old.
+  app.get(SOFTWARE_PATH, async (): Promise<SoftwareSnapshot> => software.get());
+
+  // "Refresh": reads the Host again, skipping the cache. It takes nothing, and only ever reads
+  // the files the Software page names. The Origin check above makes it CSRF-safe.
+  app.post(`${SOFTWARE_PATH}/refresh`, async (): Promise<SoftwareSnapshot> => software.refresh());
 
   app.get('/api/folders', async (): Promise<FolderScan> => folderScanner.snapshot);
 

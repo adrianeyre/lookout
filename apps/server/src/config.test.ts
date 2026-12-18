@@ -33,7 +33,29 @@ describe('loadConfig', () => {
       tlsWarnDays: 14,
       tlsCriticalDays: 7,
       folderScanHours: 6,
+      nvmDir: '/home/adrian/.nvm',
+      softwarePackages: [],
     });
+  });
+
+  it('reads the nvm folder and extra software packages for the Software page (#35)', () => {
+    const config = loadConfig({
+      ...base,
+      LOOKOUT_NVM_DIR: '/opt/nvm',
+      LOOKOUT_SOFTWARE: 'nginx, curl,nginx,',
+    });
+    expect(config.nvmDir).toBe('/opt/nvm');
+    expect(config.softwarePackages).toEqual(['nginx', 'curl']);
+  });
+
+  it.each([
+    [{ LOOKOUT_NVM_DIR: 'relative/.nvm' }, 'LOOKOUT_NVM_DIR must be an absolute path'],
+    [{ LOOKOUT_NVM_DIR: '/home/../etc' }, 'LOOKOUT_NVM_DIR must be an absolute path'],
+    [{ LOOKOUT_SOFTWARE: 'Not A Package' }, 'is not a dpkg package name'],
+    [{ LOOKOUT_SOFTWARE: 'docker-ce' }, 'part of Docker'],
+    [{ LOOKOUT_SOFTWARE: 'containerd.io' }, 'part of Docker'],
+  ])('refuses %o', (env, message) => {
+    expect(() => loadConfig({ ...base, ...env })).toThrow(message);
   });
 
   it('reads how often the largest folders are scanned, 0 for only when asked', () => {

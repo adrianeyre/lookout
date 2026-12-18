@@ -17,7 +17,16 @@ const outDir = fileURLToPath(new URL('../../../docs/images/', import.meta.url));
 
 interface View {
   name: string;
-  page: 'host' | 'folders' | 'memory' | 'containers' | 'detail' | 'websites' | 'site' | 'settings';
+  page:
+    | 'host'
+    | 'folders'
+    | 'memory'
+    | 'containers'
+    | 'detail'
+    | 'websites'
+    | 'site'
+    | 'software'
+    | 'settings';
   /** Waits until the view is fully drawn, and sets up anything the screenshot shows. */
   prepare(page: Page): Promise<void>;
 }
@@ -89,6 +98,23 @@ const VIEWS: View[] = [
     page: 'websites',
     prepare: async (page) => {
       await page.getByTestId('site-row').nth(3).waitFor();
+    },
+  },
+  {
+    name: 'websites-not-monitored',
+    page: 'websites',
+    prepare: async (page) => {
+      await page.getByTestId('not-monitored').waitFor();
+      await page
+        .getByTestId('not-monitored')
+        .evaluate((el) => el.closest('.widget')!.scrollIntoView({ block: 'end' }));
+    },
+  },
+  {
+    name: 'software',
+    page: 'software',
+    prepare: async (page) => {
+      await page.getByTestId('software-entry').nth(11).waitFor();
     },
   },
   {

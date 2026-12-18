@@ -39,6 +39,19 @@ if (process.env.LOOKOUT_E2E_SEED === '1') {
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, Buffer.alloc(bytes, 7));
   }
+  // The Software page's nvm tree (#35), written here because Git ignores node_modules folders.
+  const nvm = path.join(config.hostRoot, config.nvmDir);
+  const nvmFiles: Record<string, string> = {
+    'alias/default': '26\n',
+    'versions/node/v26.13.1/lib/node_modules/npm/package.json': '{"name":"npm","version":"11.9.0"}',
+    'versions/node/v26.13.1/lib/node_modules/pnpm/package.json':
+      '{"name":"pnpm","version":"12.25.1"}',
+    'versions/node/v24.11.0/lib/node_modules/npm/package.json': '{"name":"npm","version":"11.6.1"}',
+  };
+  for (const [file, text] of Object.entries(nvmFiles)) {
+    await mkdir(path.dirname(path.join(nvm, file)), { recursive: true });
+    await writeFile(path.join(nvm, file), text);
+  }
   // Site Stats: today's requests for the shop site (shop-web-1's lookout.url), as Caddy logs
   // them: 3 human visitors with 5 page views between them, and 2 bot requests.
   if (config.dataDir) await rm(config.dataDir, { recursive: true, force: true });

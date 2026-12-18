@@ -77,9 +77,7 @@ describe('A1 H1 (session half): whoever holds the session secret mints sessions'
       { sid: 'minted-by-an-attacker', seen: now },
       { sid: 'minted-by-an-attacker', iat: now, seen: now },
     ]) {
-      expect(
-        await sessionStatus(probe, mint(SECRET, session as { sid: string; seen: number })),
-      ).toBe(401);
+      expect(await sessionStatus(probe, mint(SECRET, session))).toBe(401);
     }
   });
 

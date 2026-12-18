@@ -5,6 +5,7 @@ import {
   MAX_SITES_PER_CONTAINER,
   type ContainerSummary,
   type SiteSource,
+  type UnmonitoredContainer,
 } from '@lookout/shared';
 import { parseSiteUrl } from '../config.ts';
 import { isInternalAddress, isLocalName } from './address.ts';
@@ -225,4 +226,32 @@ export function discoverSites(
   const sites = [...byUrl.values()].sort((a, b) => a.url.localeCompare(b.url));
   for (const site of sites) site.sources.sort((a, b) => order[a] - order[b]);
   return { sites, skipped };
+}
+
+/**
+ * Running Containers that publish a TCP port on the Host but name no Hosted Site (#37): no
+ * `lookout.url` label, no Traefik router, and not the Container of any discovered one. The
+ * Websites page lists them as a hint, since a web app with none of these silently does not
+ * appear. Sorted by name.
+ */
+export function unmonitoredContainers(
+  containers: ContainerSummary[],
+  sites: readonly SiteTarget[],
+): UnmonitoredContainer[] {
+  const monitored = new Set(sites.flatMap((site) => site.containerId ?? []));
+  const unmonitored: UnmonitoredContainer[] = [];
+  for (const container of containers) {
+    if (container.state !== 'running' || monitored.has(container.id)) continue;
+    const labels = Object.keys(container.labels);
+    if (labels.some((key) => key === URL_LABEL || ROUTER_RULE.test(key))) continue;
+    const ports = [
+      ...new Set(
+        container.ports.flatMap((port) =>
+          port.protocol === 'tcp' && port.publicPort !== null ? [port.publicPort] : [],
+        ),
+      ),
+    ].sort((a, b) => a - b);
+    if (ports.length > 0) unmonitored.push({ id: container.id, name: container.name, ports });
+  }
+  return unmonitored.sort((a, b) => a.name.localeCompare(b.name));
 }

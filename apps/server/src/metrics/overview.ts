@@ -1,8 +1,8 @@
 import type { HostOverview } from '@lookout/shared';
 import type { HostRoot } from '../host-root.ts';
 
-/** Reads PRETTY_NAME (or NAME VERSION) from an os-release file. */
-export function parseOsRelease(text: string): string | null {
+/** Every KEY=value in an os-release file, with quotes and escapes taken off. */
+export function osReleaseValues(text: string): Map<string, string> {
   const values = new Map<string, string>();
   for (const line of text.split('\n')) {
     const match = /^([A-Z_][A-Z0-9_]*)=(.*)$/.exec(line.trim());
@@ -15,6 +15,12 @@ export function parseOsRelease(text: string): string | null {
     }
     values.set(match[1]!, value);
   }
+  return values;
+}
+
+/** Reads PRETTY_NAME (or NAME VERSION) from an os-release file. */
+export function parseOsRelease(text: string): string | null {
+  const values = osReleaseValues(text);
   const pretty = values.get('PRETTY_NAME');
   if (pretty) return pretty;
   const name = values.get('NAME');

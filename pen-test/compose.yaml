@@ -11,7 +11,7 @@ services:
   # The throwaway Docker daemon: the round's Host. Privileged, as dind must be, but on a
   # network with no way out and with nothing of the Tester's machine mounted into it.
   dind:
-    image: docker:29-dind@sha256:fbbc96e0af32cdc190aff92ba97a1281a115351a723afe21af78879cc55126b0
+    image: docker:29-dind@sha256:13e787938caa6db4659ffe840640dddf1c406e2cff139d315df75c3407345ca5
     privileged: true
     hostname: pen-test-host
     # Only the Unix socket: no TCP listener that could clash with the socket proxy's port.

@@ -7,9 +7,10 @@ import {
   type SitesSettings,
   type SitesSnapshot,
   type TlsThresholds,
+  type UnmonitoredContainer,
 } from '@lookout/shared';
 import { checkSite, type SiteChecker } from './check.ts';
-import { discoverSites, type SiteTarget } from './discovery.ts';
+import { discoverSites, unmonitoredContainers, type SiteTarget } from './discovery.ts';
 
 type Listener = (snapshot: SitesSnapshot) => void;
 /** Told of every check that ran (never a refused Hosted Site's), for Site Stats' uptime. */
@@ -84,6 +85,8 @@ export class SiteMonitor {
   #warnedTooMany = false;
   /** Hosted Sites found but over MAX_SITES, so not checked. */
   #notChecked = 0;
+  /** Running Containers publishing ports with no Hosted Site (#37). */
+  #unmonitored: UnmonitoredContainer[] = [];
 
   constructor(options: SiteMonitorOptions) {
     this.#options = {
@@ -108,6 +111,7 @@ export class SiteMonitor {
       settings: this.settings,
       sites: [...this.#sites.values()].map((state) => state.site),
       ...(this.#notChecked > 0 ? { notChecked: this.#notChecked } : {}),
+      ...(this.#unmonitored.length > 0 ? { unmonitored: this.#unmonitored } : {}),
     };
   }
 
@@ -134,6 +138,11 @@ export class SiteMonitor {
       if (this.#loggedSkips.size > 1000) this.#loggedSkips.clear();
       this.#loggedSkips.add(key);
       this.#options.log.debug(skip, 'Hosted Site skipped');
+    }
+    const unmonitored = unmonitoredContainers(snapshot.containers, sites);
+    if (JSON.stringify(unmonitored) !== JSON.stringify(this.#unmonitored)) {
+      this.#unmonitored = unmonitored;
+      this.#schedule();
     }
     this.#reconcile(sites);
   }

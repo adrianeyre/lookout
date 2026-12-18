@@ -11,10 +11,11 @@ import { Menu, type MenuItem } from './Menu.tsx';
 import { WidgetsMenuContext } from '../grid/widgets-menu.ts';
 import { Link } from './Link.tsx';
 
-const NAV: { section: 'host' | 'containers' | 'websites'; label: string }[] = [
+const NAV: { section: 'host' | 'containers' | 'websites' | 'software'; label: string }[] = [
   { section: 'host', label: 'Host' },
   { section: 'containers', label: 'Docker' },
   { section: 'websites', label: 'Websites' },
+  { section: 'software', label: 'Software' },
 ];
 
 export function ConnectionBanner() {

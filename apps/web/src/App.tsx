@@ -9,6 +9,7 @@ import { MemoryPage } from './pages/MemoryPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { SiteStatsPage } from './pages/SiteStatsPage.tsx';
+import { SoftwarePage } from './pages/SoftwarePage.tsx';
 import { WebsitesPage } from './pages/WebsitesPage.tsx';
 import { routeFor, useLocation, type Route } from './router.ts';
 
@@ -30,6 +31,8 @@ function Page({ route }: { route: DashboardRoute }) {
       return <WebsitesPage />;
     case 'site':
       return <SiteStatsPage key={route.id} id={route.id} />;
+    case 'software':
+      return <SoftwarePage />;
     case 'settings':
       return <SettingsPage />;
   }

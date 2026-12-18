@@ -188,4 +188,46 @@ describe('SiteList', () => {
       expect(screen.getByTestId('site-stats-link')).toBeTruthy();
     });
   });
+
+  it('lists running Containers that publish ports but are not monitored (#37)', () => {
+    render(
+      <SiteList
+        sites={{
+          ...snapshot(sites),
+          unmonitored: [
+            { id: 'w1', name: 'wizzaroo', ports: [3000] },
+            { id: 'a1', name: 'api', ports: [8080, 8443] },
+          ],
+        }}
+        containers={containers}
+        now={NOW}
+      />,
+    );
+    const hint = screen.getByTestId('not-monitored');
+    expect(within(hint).getByRole('heading', { name: 'Not monitored' })).toBeTruthy();
+    const items = within(hint).getAllByTestId('not-monitored-container');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'wizzaroo port 3000',
+      'api ports 8080, 8443',
+    ]);
+    expect(within(items[0]!).getByRole('link', { name: 'wizzaroo' }).getAttribute('href')).toBe(
+      '/containers/w1',
+    );
+    expect(hint.textContent).toContain('lookout.url: "http://localhost:3000/"');
+  });
+
+  it('shows the hint when there are no Hosted Sites at all, and nothing when none', () => {
+    const { unmount } = render(
+      <SiteList
+        sites={{ ...snapshot([]), unmonitored: [{ id: 'w1', name: 'wizzaroo', ports: [3000] }] }}
+        containers={containers}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByTestId('sites-empty')).toBeTruthy();
+    expect(screen.getByTestId('not-monitored').textContent).toContain('This running Container');
+    unmount();
+    render(<SiteList sites={snapshot(sites)} containers={containers} now={NOW} />);
+    expect(screen.queryByTestId('not-monitored')).toBeNull();
+  });
 });

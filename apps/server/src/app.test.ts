@@ -103,6 +103,9 @@ describe('authentication', () => {
         '/folders',
         '/memory',
         '/api/password',
+        '/software',
+        '/api/software',
+        '/api/software/refresh',
       ]),
     );
 
@@ -904,6 +907,49 @@ describe('Hosted Sites', () => {
     expect(list.json<SitesSnapshot>().sites).toEqual([
       expect.objectContaining({ url: SHOP, status: 'up' }),
     ]);
+  });
+
+  it('hints at running Containers that publish ports but are not Hosted Sites (#37)', async () => {
+    const published = (port: number, protocol: 'tcp' | 'udp' = 'tcp') => ({
+      privatePort: port,
+      publicPort: port,
+      protocol,
+      ip: '0.0.0.0',
+    });
+    const docker = new FakeDocker([
+      makeContainer({ id: 'w', name: 'wizzaroo', ports: [published(3000), published(3000)] }),
+      makeContainer({
+        id: 'b',
+        name: 'blog',
+        ports: [published(8080)],
+        labels: { 'lookout.url': 'http://blog.example/' },
+      }),
+      makeContainer({ id: 'd', name: 'db', ports: [] }),
+      makeContainer({ id: 'o', name: 'old', state: 'exited', ports: [published(9000)] }),
+    ]);
+    const { instance, cookie } = await startWithSites(async () => upCheck(), docker);
+    await vi.waitFor(async () => {
+      const list = await instance.inject({ url: '/api/sites', headers: { cookie } });
+      expect(list.json<SitesSnapshot>().unmonitored).toEqual([
+        { id: 'w', name: 'wizzaroo', ports: [3000] },
+      ]);
+    });
+    // Labelled, it becomes a Hosted Site and the hint goes.
+    docker.upsert(
+      makeContainer({
+        id: 'w',
+        name: 'wizzaroo',
+        ports: [published(3000)],
+        labels: { 'lookout.url': 'http://localhost:3000/' },
+      }),
+    );
+    await vi.waitFor(async () => {
+      const list = await instance.inject({ url: '/api/sites', headers: { cookie } });
+      expect(list.json<SitesSnapshot>().unmonitored).toBeUndefined();
+      expect(list.json<SitesSnapshot>().sites.map((site) => site.containerName)).toContain(
+        'wizzaroo',
+      );
+    });
   });
 
   it('sends Hosted Sites on the live stream', async () => {

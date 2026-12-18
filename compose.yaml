@@ -54,6 +54,9 @@ services:
       # figures (empty hides them), and how many days of daily totals to keep.
       LOOKOUT_ACCESS_LOGS: ${LOOKOUT_ACCESS_LOGS:-}
       LOOKOUT_STATS_RETENTION_DAYS: ${LOOKOUT_STATS_RETENTION_DAYS:-90}
+      # The Software page: nvm's folder on the Host, and more dpkg packages to list.
+      LOOKOUT_NVM_DIR: ${LOOKOUT_NVM_DIR:-/home/adrian/.nvm}
+      LOOKOUT_SOFTWARE: ${LOOKOUT_SOFTWARE:-}
       # Where a password changed in Settings (as a hash only) and Site Stats are kept.
       LOOKOUT_DATA_DIR: /data
     volumes:

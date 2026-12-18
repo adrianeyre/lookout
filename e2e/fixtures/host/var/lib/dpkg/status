@@ -1,0 +1,35 @@
+Package: git
+Status: install ok installed
+Architecture: amd64
+Version: 1:2.53.0-1ubuntu1.2
+Description: fast, scalable, distributed revision control system
+
+Package: openssh-client
+Status: install ok installed
+Architecture: amd64
+Version: 1:10.2p1-2ubuntu3.8
+Description: secure shell (SSH) client
+
+Package: openssh-server
+Status: install ok installed
+Architecture: amd64
+Version: 1:10.2p1-2ubuntu3.8
+Description: secure shell (SSH) server
+
+Package: python3
+Status: install ok installed
+Architecture: amd64
+Version: 3.14.3-0ubuntu2
+Description: interactive high-level object-oriented language
+
+Package: ufw
+Status: install ok installed
+Architecture: all
+Version: 0.36.2-9build1
+Description: program for managing a Netfilter firewall
+
+Package: docker-ce
+Status: install ok installed
+Architecture: amd64
+Version: 5:29.1.0-1~ubuntu.26.04~resolute
+Description: Docker: the open-source application container engine
