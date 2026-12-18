@@ -6,6 +6,7 @@ import { SOFTWARE_HOST, SOFTWARE_NVM_DIR } from '../../test-support/software-hos
 import { makeHostRoot } from '../../test/helpers.ts';
 import { HostRoot } from '../host-root.ts';
 import { aptCandidates, parseDpkgStatus } from './dpkg.ts';
+import { parseFolderName } from './folders.ts';
 import { readNvm, resolveDefault } from './nvm.ts';
 import { collectSoftware, SoftwareService } from './service.ts';
 
@@ -291,5 +292,70 @@ describe('SoftwareService', () => {
     const service = new SoftwareService({ hostRoot, nvmDir: SOFTWARE_NVM_DIR, packages: [] });
     const [a, b] = await Promise.all([service.get(), service.refresh()]);
     expect(a).toBe(b);
+  });
+});
+
+describe('unpacked software folders (LOOKOUT_SOFTWARE_DIRS)', () => {
+  const opt = '/home/adrian/opt';
+  const files = {
+    ...SOFTWARE_HOST,
+    [`${opt}/blender-5.3.1-linux-x64/blender`]: '',
+    [`${opt}/blender-4.5.2-linux-x64/blender`]: '',
+    [`${opt}/blender-5.3.1-linux-x64.tar.xz`]: 'an archive, not an install',
+    [`${opt}/My-Tool-v2.10.0/run`]: '',
+    [`${opt}/notes/readme`]: '',
+    [`${opt}/2.0-build/readme`]: '',
+  };
+
+  it('lists each name once, its versions newest first, after the built-in entries', async () => {
+    const { hostRoot } = await host(files);
+    const snapshot = await collectSoftware(
+      { hostRoot, nvmDir: SOFTWARE_NVM_DIR, packages: [], dirs: [`${opt}/`, '/missing'] },
+      NOW,
+    );
+    expect(snapshot.entries.map((e) => e.id).slice(-2)).toEqual([
+      'folder:blender',
+      'folder:my-tool',
+    ]);
+    const entries = byId(snapshot);
+    expect(entries['folder:blender']).toEqual({
+      id: 'folder:blender',
+      name: 'Blender',
+      kind: 'binary',
+      source: 'folder',
+      sourceDetail: opt,
+      versions: [
+        { version: '5.3.1', full: 'blender-5.3.1-linux-x64' },
+        { version: '4.5.2', full: 'blender-4.5.2-linux-x64' },
+      ],
+      state: null,
+    });
+    expect(entries['folder:my-tool']).toMatchObject({
+      name: 'My-Tool',
+      versions: [{ version: '2.10.0', full: 'My-Tool-v2.10.0' }],
+    });
+  });
+
+  it('lists nothing when no folders are configured', async () => {
+    const { hostRoot } = await host(files);
+    const snapshot = await collectSoftware(
+      { hostRoot, nvmDir: SOFTWARE_NVM_DIR, packages: [] },
+      NOW,
+    );
+    expect(snapshot.entries.some((e) => e.source === 'folder')).toBe(false);
+  });
+});
+
+describe('parseFolderName', () => {
+  it.each([
+    ['blender-5.3.1-linux-x64', { key: 'blender', version: '5.3.1' }],
+    ['node-v22.1.0-linux-x64', { key: 'node', version: '22.1.0' }],
+    ['jetbrains-toolbox-2.5.1.34629', { key: 'jetbrains-toolbox', version: '2.5.1.34629' }],
+    ['go1.22', null],
+    ['blender', null],
+    ['5.3-blender', null],
+    ['blender-5.3.1<script>', null],
+  ])('%s', (folder, expected) => {
+    expect(parseFolderName(folder)).toEqual(expected);
   });
 });

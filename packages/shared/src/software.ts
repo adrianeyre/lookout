@@ -10,7 +10,7 @@ export const SOFTWARE_PATH = '/api/software';
 export const SOFTWARE_CACHE_MS = 60 * 60 * 1000;
 
 /** Where an entry's version was read from. */
-export type SoftwareSource = 'os-release' | 'kernel' | 'dpkg' | 'snap' | 'nvm';
+export type SoftwareSource = 'os-release' | 'kernel' | 'dpkg' | 'snap' | 'nvm' | 'folder';
 
 /**
  * What an entry is, which decides its pill: a service is running or stopped, a firewall
@@ -49,7 +49,10 @@ export interface SoftwareVersion {
 }
 
 export interface SoftwareEntry {
-  /** Stable: the built-in entry's key, or `dpkg:<package>` for a LOOKOUT_SOFTWARE one. */
+  /**
+   * Stable: the built-in entry's key, `dpkg:<package>` for a LOOKOUT_SOFTWARE one, or
+   * `folder:<name>` for one found under LOOKOUT_SOFTWARE_DIRS.
+   */
   id: string;
   name: string;
   kind: SoftwareKind;
@@ -65,7 +68,10 @@ export interface SoftwareEntry {
 export interface SoftwareSnapshot {
   /** When the Host was read, ms since the epoch. */
   collectedAt: number;
-  /** Installed entries only, in the built-in list's order then LOOKOUT_SOFTWARE's. */
+  /**
+   * Installed entries only, in the built-in list's order, then LOOKOUT_SOFTWARE's, then
+   * LOOKOUT_SOFTWARE_DIRS' by name.
+   */
   entries: SoftwareEntry[];
   /**
    * Whether apt's package lists were read for updates: "missing" when there are none, "stale"
