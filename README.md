@@ -53,7 +53,7 @@ curl -fsSLO https://raw.githubusercontent.com/adrianeyre/lookout/main/compose.ya
 
 # 1. Choose a password. This prints a LOOKOUT_PASSWORD_HASH=… line, with each $ already
 #    written as $$ for Compose: copy it into .env.
-docker run --rm -it ghcr.io/adrianeyre/lookout:1.0 hash-password --env
+docker run --rm -it ghcr.io/adrianeyre/lookout:1.8 hash-password --env
 nano .env
 
 # 2. A secret for signing session cookies, and the Docker socket's group.
@@ -268,10 +268,10 @@ To move to a new minor version, change the tag in `compose.yaml` and read its [r
 A tag such as `:1.0` moves with every patch release. Every Image the workflows push from this public repository carries signed build provenance (GitHub keeps attestations for private repositories only on its Enterprise plan, so Images built before the repository went public have none), so you can check that the one you pulled was built from this repository by its own workflow before you run it (needs the [GitHub CLI](https://cli.github.com)):
 
 ```sh
-gh attestation verify oci://ghcr.io/adrianeyre/lookout:1.0 --owner adrianeyre
+gh attestation verify oci://ghcr.io/adrianeyre/lookout:1.8 --owner adrianeyre
 ```
 
-To run exactly the Image you verified, pin it by digest in `compose.yaml` (`image: ghcr.io/adrianeyre/lookout:1.0@sha256:…`, the digest `docker compose pull` printed), and change the pin when you upgrade.
+To run exactly the Image you verified, pin it by digest in `compose.yaml` (`image: ghcr.io/adrianeyre/lookout:1.8@sha256:…`, the digest `docker compose pull` printed), and change the pin when you upgrade.
 
 ## Troubleshooting
 

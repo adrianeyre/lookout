@@ -4,8 +4,8 @@
 # Node and pnpm versions match the pins in package.json. The base image is pinned by tag
 # and digest in both FROM lines, and Dependabot keeps them up to date.
 
-FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS pnpm
-RUN npm install --global pnpm@12.25.1 && npm cache clean --force
+FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS pnpm
+RUN npm install --global pnpm@12.30.1 && npm cache clean --force
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/
@@ -15,7 +15,7 @@ COPY packages/shared/package.json packages/shared/
 FROM pnpm AS build
 # --no-runtime: the base image already provides Node, so skip the Node that
 # devEngines.runtime would download. There is no linux/arm64 musl build of every Node
-# release (none for 26.14.0), so on Alpine arm64 that download cannot be resolved.
+# release (none for 26.15.1), so on Alpine arm64 that download cannot be resolved.
 RUN pnpm install --frozen-lockfile --no-runtime
 COPY tsconfig.base.json ./
 # Built into the dashboard's footer as its Changelog.
@@ -35,7 +35,7 @@ RUN if [ -n "$LOOKOUT_VERSION" ]; then export VITE_LOOKOUT_VERSION="$LOOKOUT_VER
 FROM pnpm AS prod-deps
 RUN pnpm install --frozen-lockfile --no-runtime --prod --filter @lookout/server...
 
-FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS runtime
+FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runtime
 ARG LOOKOUT_VERSION=""
 LABEL org.opencontainers.image.title="Lookout" \
   org.opencontainers.image.description="A lightweight, self-hosted dashboard for a Linux Host and its Docker Containers." \

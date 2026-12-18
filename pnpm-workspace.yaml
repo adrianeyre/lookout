@@ -4,3 +4,7 @@ packages:
 minimumReleaseAgeExclude:
   - '@types/node@26.6.10'
   - '@types/react@19.3.2'
+  - '@playwright/test@1.66.1'
+  - node@26.15.1
+  - playwright-core@1.66.1
+  - playwright@1.66.1
