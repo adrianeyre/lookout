@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.0](https://github.com/adrianeyre/lookout/compare/v1.8.0...v1.9.0) (2026-12-18)
+
+### Features
+
+* Software tab, apt update badges, and a Not monitored hint on Websites ([30f17dc](https://github.com/adrianeyre/lookout/commit/30f17dc50c45eadf0d8444cd1eb29ef2723af66e)), closes [#35](https://github.com/adrianeyre/lookout/issues/35) [#36](https://github.com/adrianeyre/lookout/issues/36) [#37](https://github.com/adrianeyre/lookout/issues/37)
+
 ## [1.8.0](https://github.com/adrianeyre/lookout/compare/v1.7.0...v1.8.0) (2026-12-03)
 
 ### Features
