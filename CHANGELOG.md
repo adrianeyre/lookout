@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.10.0](https://github.com/adrianeyre/lookout/compare/v1.9.0...v1.10.0) (2026-12-18)
+
+### Features
+
+* list software unpacked into folders, such as Blender, on the Software page ([bdc3f10](https://github.com/adrianeyre/lookout/commit/bdc3f106e20aca00d39cb702e0a5da04afd6724b))
+
 ## [1.9.0](https://github.com/adrianeyre/lookout/compare/v1.8.0...v1.9.0) (2026-12-18)
 
 ### Features
