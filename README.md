@@ -112,10 +112,11 @@ Hosted Sites ([Websites](#websites)):
 
 Software ([Software](#software)):
 
-| Variable           | Default             | What it does                                                                                                                                                                                                        |
-| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LOOKOUT_NVM_DIR`  | `/home/adrian/.nvm` | nvm's folder on the Host, read under `LOOKOUT_HOST_ROOT` for Node, npm and pnpm. An absolute path without `..`. Lookout's user must be able to reach it (see [Software](#software)); if it cannot, they are hidden. |
-| `LOOKOUT_SOFTWARE` | _(none)_            | More dpkg packages to list, comma-separated, such as `nginx,postgresql-client`. Packages that are not installed are hidden. Docker's own packages (`docker-*`, `containerd*`) are refused.                          |
+| Variable                | Default             | What it does                                                                                                                                                                                                                            |
+| ----------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOOKOUT_NVM_DIR`       | `/home/adrian/.nvm` | nvm's folder on the Host, read under `LOOKOUT_HOST_ROOT` for Node, npm and pnpm. An absolute path without `..`. Lookout's user must be able to reach it (see [Software](#software)); if it cannot, they are hidden.                     |
+| `LOOKOUT_SOFTWARE`      | _(none)_            | More dpkg packages to list, comma-separated, such as `nginx,postgresql-client`. Packages that are not installed are hidden. Docker's own packages (`docker-*`, `containerd*`) are refused.                                              |
+| `LOOKOUT_SOFTWARE_DIRS` | _(none)_            | Folders on the Host holding software unpacked from a download, comma-separated, such as `/home/adrian/opt`. Each folder inside named `<name>-<version>…` (`blender-5.3.1-linux-x64`) is listed as that software and version. At most 8. |
 
 Site Stats ([Site Stats](#site-stats)):
 
@@ -144,17 +145,18 @@ Every check is one `GET` that does not follow redirects. A response below 500 is
 
 The **Software** page lists notable software installed on the Host and the versions it runs. Lookout runs in a Container as an unprivileged user with no capabilities, so it never runs a Host binary: every version is read from the Host's own files through the read-only `/host` mount.
 
-| Entry                                                                     | Read from                                                                                                                                         |
-| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| OS                                                                        | `/etc/os-release`                                                                                                                                 |
-| Linux kernel                                                              | `/proc/sys/kernel/osrelease`                                                                                                                      |
-| Node.js, npm, pnpm                                                        | `LOOKOUT_NVM_DIR`: every installed Node version, nvm's `default` marked, and the `package.json` of the npm and pnpm installed globally under each |
-| Python 3, git, gh, OpenSSH client and server, ufw, and `LOOKOUT_SOFTWARE` | dpkg's `/var/lib/dpkg/status`                                                                                                                     |
-| snapd                                                                     | dpkg, plus the snapd snap's `/snap/snapd/current/meta/snap.yaml`, since snapd runs the newer of the two                                           |
+| Entry                                                                     | Read from                                                                                                                                                              |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OS                                                                        | `/etc/os-release`                                                                                                                                                      |
+| Linux kernel                                                              | `/proc/sys/kernel/osrelease`                                                                                                                                           |
+| Node.js, npm, pnpm                                                        | `LOOKOUT_NVM_DIR`: every installed Node version, nvm's `default` marked, and the `package.json` of the npm and pnpm installed globally under each                      |
+| Python 3, git, gh, OpenSSH client and server, ufw, and `LOOKOUT_SOFTWARE` | dpkg's `/var/lib/dpkg/status`                                                                                                                                          |
+| snapd                                                                     | dpkg, plus the snapd snap's `/snap/snapd/current/meta/snap.yaml`, since snapd runs the newer of the two                                                                |
+| Software unpacked into `LOOKOUT_SOFTWARE_DIRS`, such as Blender           | The folder's name: `blender-5.3.1-linux-x64` is Blender 5.3.1, and the full name is in the tooltip. Only folders count, so a downloaded archive beside them is ignored |
 
 - **Versions** are shown plainly (`2.53.0`), with the full Debian version (`1:2.53.0-1ubuntu1`) in a tooltip. Each entry names where it was read from.
 - **Pills:** OpenSSH server shows **running** or **stopped**, from whether an `sshd` process is in the Host's `/proc`. ufw shows **enabled** or **disabled**, from `ENABLED=` in `/etc/ufw/ufw.conf`. Other entries get none.
-- **Updates:** an apt entry shows **update available** with the newer version when apt's package lists (`/var/lib/apt/lists/*_Packages`, readable without root) offer one for its architecture. Pins and phased updates are not applied, so it is the newest on offer. When the lists are missing or more than 30 days old (`apt update` has not run), no badge is shown and the page says why. Node, npm and pnpm are not checked for updates, as that would mean calls to the internet.
+- **Updates:** an apt entry shows **update available** with the newer version when apt's package lists (`/var/lib/apt/lists/*_Packages`, readable without root) offer one for its architecture. Pins and phased updates are not applied, so it is the newest on offer. When the lists are missing or more than 30 days old (`apt update` has not run), no badge is shown and the page says why. Node, npm, pnpm and unpacked software are not checked for updates, as that would mean calls to the internet.
 - **Hidden, never broken:** what is not installed is hidden, and a missing or unreadable file hides only its own entries.
 - **Not listed:** Docker, and software that only exists inside Containers (their Images are on the Docker page).
 - **Refresh:** the list is read when the page asks and kept for an hour on the server; **Refresh** reads the Host again straight away.

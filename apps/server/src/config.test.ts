@@ -35,6 +35,7 @@ describe('loadConfig', () => {
       folderScanHours: 6,
       nvmDir: '/home/adrian/.nvm',
       softwarePackages: [],
+      softwareDirs: [],
     });
   });
 
@@ -48,12 +49,20 @@ describe('loadConfig', () => {
     expect(config.softwarePackages).toEqual(['nginx', 'curl']);
   });
 
+  it('reads the folders of unpacked software for the Software page', () => {
+    const config = loadConfig({ ...base, LOOKOUT_SOFTWARE_DIRS: '/home/adrian/opt, /opt,/opt' });
+    expect(config.softwareDirs).toEqual(['/home/adrian/opt', '/opt']);
+  });
+
   it.each([
     [{ LOOKOUT_NVM_DIR: 'relative/.nvm' }, 'LOOKOUT_NVM_DIR must be an absolute path'],
     [{ LOOKOUT_NVM_DIR: '/home/../etc' }, 'LOOKOUT_NVM_DIR must be an absolute path'],
     [{ LOOKOUT_SOFTWARE: 'Not A Package' }, 'is not a dpkg package name'],
     [{ LOOKOUT_SOFTWARE: 'docker-ce' }, 'part of Docker'],
     [{ LOOKOUT_SOFTWARE: 'containerd.io' }, 'part of Docker'],
+    [{ LOOKOUT_SOFTWARE_DIRS: 'opt' }, 'must be an absolute path'],
+    [{ LOOKOUT_SOFTWARE_DIRS: '/home/../etc' }, 'must be an absolute path'],
+    [{ LOOKOUT_SOFTWARE_DIRS: '/a,/b,/c,/d,/e,/f,/g,/h,/i' }, 'at most 8'],
   ])('refuses %o', (env, message) => {
     expect(() => loadConfig({ ...base, ...env })).toThrow(message);
   });

@@ -10,6 +10,7 @@ import type { HostRoot } from '../host-root.ts';
 import { osReleaseValues } from '../metrics/overview.ts';
 import { compareDebianVersions, plainVersion } from './debian-version.ts';
 import { aptCandidates, parseDpkgStatus, type InstalledPackage } from './dpkg.ts';
+import { readFolderInstalls, type FolderInstall } from './folders.ts';
 import { readNvm, type NodeInstall } from './nvm.ts';
 
 /** A built-in entry read from a dpkg package. */
@@ -46,6 +47,8 @@ export interface SoftwareServiceOptions {
   nvmDir: string;
   /** LOOKOUT_SOFTWARE: more dpkg packages to list. */
   packages: readonly string[];
+  /** LOOKOUT_SOFTWARE_DIRS: folders on the Host holding software unpacked as `<name>-<version>`. */
+  dirs?: readonly string[];
   now?: () => number;
 }
 
@@ -99,12 +102,12 @@ export class SoftwareService {
 
 /** Reads everything the Software page lists. Never throws for a missing or unreadable file. */
 export async function collectSoftware(
-  options: Pick<SoftwareServiceOptions, 'hostRoot' | 'nvmDir' | 'packages'>,
+  options: Pick<SoftwareServiceOptions, 'hostRoot' | 'nvmDir' | 'packages' | 'dirs'>,
   now: number,
 ): Promise<SoftwareSnapshot> {
   const { hostRoot } = options;
-  const [osRelease, usrOsRelease, kernel, dpkgStatus, node, snapdSnap, ufwConf] = await Promise.all(
-    [
+  const [osRelease, usrOsRelease, kernel, dpkgStatus, node, snapdSnap, ufwConf, folders] =
+    await Promise.all([
       hostRoot.readTextOrNull('etc/os-release'),
       hostRoot.readTextOrNull('usr/lib/os-release'),
       hostRoot.readTextOrNull(KERNEL_RELEASE),
@@ -112,8 +115,8 @@ export async function collectSoftware(
       readNvm(hostRoot, options.nvmDir).catch(() => [] as NodeInstall[]),
       hostRoot.readTextOrNull('snap/snapd/current/meta/snap.yaml'),
       hostRoot.readTextOrNull('etc/ufw/ufw.conf'),
-    ],
-  );
+      readFolderInstalls(hostRoot, options.dirs ?? []).catch(() => [] as FolderInstall[]),
+    ]);
   const installed =
     dpkgStatus === null ? new Map<string, InstalledPackage>() : parseDpkgStatus(dpkgStatus);
 
@@ -161,6 +164,7 @@ export async function collectSoftware(
       state: await stateOf(entry, hostRoot, ufwConf),
     });
   }
+  entries.push(...folderEntries(folders));
   return { collectedAt: now, entries, updates: apt.state };
 }
 
@@ -258,6 +262,19 @@ function nvmEntries(installs: NodeInstall[], nvmDir: string): SoftwareEntry[] {
       tool((install) => install.pnpm),
     ),
   ];
+}
+
+/** Software unpacked into `<name>-<version>` folders (LOOKOUT_SOFTWARE_DIRS), such as Blender. */
+function folderEntries(installs: FolderInstall[]): SoftwareEntry[] {
+  return installs.map((install) => ({
+    id: `folder:${install.key}`,
+    name: install.name,
+    kind: 'binary',
+    source: 'folder',
+    sourceDetail: install.dir,
+    versions: install.versions.map(({ version, folder }) => ({ version, full: folder })),
+    state: null,
+  }));
 }
 
 function snapVersion(snapYaml: string | null): string | null {

@@ -228,10 +228,18 @@ describe('R1: no route, label or setting feeds a path into HostRoot', () => {
     // changed in Settings), never the Host's: it must be absolute too, and never reaches HostRoot.
     // LOOKOUT_NVM_DIR (#35) is operator config naming nvm's folder on the Host: absolute, with
     // no .., and only ever read through HostRoot, which refuses anything outside the Host root.
-    expect(pathSettings).toEqual(['LOOKOUT_HOST_ROOT', 'LOOKOUT_DATA_DIR', 'LOOKOUT_NVM_DIR']);
+    // LOOKOUT_SOFTWARE_DIRS is the same for folders of unpacked software (Blender): only the
+    // names of the folders inside are read, and each is stat'ed, never opened or run.
+    expect(pathSettings).toEqual([
+      'LOOKOUT_HOST_ROOT',
+      'LOOKOUT_DATA_DIR',
+      'LOOKOUT_NVM_DIR',
+      'LOOKOUT_SOFTWARE_DIRS',
+    ]);
     expect(source).toMatch(/LOOKOUT_HOST_ROOT must be an absolute path/);
     expect(source).toMatch(/LOOKOUT_DATA_DIR must be an absolute path/);
     expect(source).toMatch(/LOOKOUT_NVM_DIR must be an absolute path without \.\./);
+    expect(source).toMatch(/LOOKOUT_SOFTWARE_DIRS: .* must be an absolute path without \.\./);
     const store = readFileSync(path.join(REPO, 'apps/server/src/auth/password-store.ts'), 'utf8');
     expect(store).not.toMatch(/HostRoot|hostRoot/);
   });

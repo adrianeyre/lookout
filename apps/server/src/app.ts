@@ -383,6 +383,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     hostRoot,
     nvmDir: config.nvmDir,
     packages: config.softwarePackages,
+    dirs: config.softwareDirs,
     now,
   });
   const volumes = new VolumeService(docker, app.log, now);

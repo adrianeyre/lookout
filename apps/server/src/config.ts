@@ -70,6 +70,11 @@ export interface Config {
   nvmDir: string;
   /** LOOKOUT_SOFTWARE: dpkg packages the Software page lists besides its built-in ones. */
   softwarePackages: string[];
+  /**
+   * LOOKOUT_SOFTWARE_DIRS: folders on the Host holding software unpacked as
+   * `<name>-<version>…` (Blender's download), read under the Host root for the Software page.
+   */
+  softwareDirs: string[];
 }
 
 /** Where nvm keeps Node on the Host unless LOOKOUT_NVM_DIR says otherwise (#35). */
@@ -231,6 +236,7 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     problems.push(`LOOKOUT_NVM_DIR must be an absolute path without .. (got "${nvmDir}")`);
   }
   const softwarePackages = packageList(read('LOOKOUT_SOFTWARE') ?? '', problems);
+  const softwareDirs = folderList(read('LOOKOUT_SOFTWARE_DIRS') ?? '', problems);
 
   // Never echo secret values in error messages.
   const passwordHash = read('LOOKOUT_PASSWORD_HASH');
@@ -296,7 +302,25 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     dataDir,
     nvmDir,
     softwarePackages,
+    softwareDirs,
   };
+}
+
+/** LOOKOUT_SOFTWARE_DIRS: comma-separated absolute folders on the Host, at most 8. */
+function folderList(value: string, problems: string[]): string[] {
+  const dirs: string[] = [];
+  for (const raw of value.split(',').map((part) => part.trim())) {
+    if (raw === '') continue;
+    if (!raw.startsWith('/') || raw.split('/').includes('..') || /[\0\n\r]/.test(raw)) {
+      problems.push(
+        `LOOKOUT_SOFTWARE_DIRS: "${raw.slice(0, 128)}" must be an absolute path without ..`,
+      );
+    } else if (!dirs.includes(raw)) {
+      dirs.push(raw);
+    }
+  }
+  if (dirs.length > 8) problems.push('LOOKOUT_SOFTWARE_DIRS: at most 8 folders');
+  return dirs;
 }
 
 /**
