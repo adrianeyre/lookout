@@ -26,6 +26,11 @@ export interface CheckOptions {
   slowMs: number;
   /** Connect to the Host itself (the default) or resolve the hostname through DNS. */
   checkPublic: boolean;
+  /**
+   * When the Host turns out not to serve the site at all (see notServedAtHost), check it
+   * through public DNS instead, under public mode's address rules.
+   */
+  publicFallback?: boolean;
   /** Extra trusted certificate authorities, added to Node's own (tests only). */
   ca?: string[];
   now?: () => number;
@@ -112,6 +117,46 @@ export function errorText(error: unknown, timeoutMs: number): string {
 }
 
 /**
+ * Whether a check at the Host failed because nothing there serves the site: the connection was
+ * refused, or the TLS handshake was before any certificate was sent, which is how a proxy answers
+ * a name it does not know. A site published through a tunnel straight to its Container does this.
+ * A bad certificate, a timeout or a 5xx is the site itself failing, so is never one of these.
+ */
+export function notServedAtHost(error: unknown, certificate: TlsCertificate | null): boolean {
+  if (certificate !== null) return false;
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code !== 'string') return false;
+  return code === 'ECONNREFUSED' || code === 'EPROTO' || code.startsWith('ERR_SSL_');
+}
+
+/** One attempt's result, and whether it showed that the Host does not serve the site. */
+export interface Attempt {
+  check: SiteCheck;
+  notServed: boolean;
+}
+
+/**
+ * Checks a Hosted Site (ADR-0010): at the Host, or through public DNS in public mode. With
+ * `publicFallback`, a site the Host does not serve is then checked through public DNS, within
+ * what is left of the timeout. That result counts only if it reached a site; otherwise the
+ * Host's own error stands, so a .home name still says what is wrong at the Host.
+ */
+export async function checkSite(
+  url: string,
+  options: CheckOptions,
+  attempt: (url: string, options: CheckOptions) => Promise<Attempt> = attemptCheck,
+): Promise<SiteCheck> {
+  const startedAt = performance.now();
+  const atHost = await attempt(url, options);
+  if (options.checkPublic || !options.publicFallback || !atHost.notServed) return atHost.check;
+  const left = Math.ceil(options.timeoutMs - (performance.now() - startedAt));
+  if (left <= 0) return atHost.check;
+  const { check } = await attempt(url, { ...options, checkPublic: true, timeoutMs: left });
+  if (check.statusCode === null && check.tls === null) return atHost.check;
+  return { ...check, viaPublic: true };
+}
+
+/**
  * Checks a Hosted Site with one GET (PRD §14, ADR-0010).
  *
  * - At the Host by default: connects to 127.0.0.1 on the URL's port, sending the site's
@@ -124,7 +169,7 @@ export function errorText(error: unknown, timeoutMs: number): string {
  *   refused outright, and a name is checked on every address DNS returns, at connect time,
  *   so rebinding cannot slip one through.
  */
-export const checkSite: SiteChecker = (url, options) => {
+export function attemptCheck(url: string, options: CheckOptions): Promise<Attempt> {
   const now = options.now ?? Date.now;
   const target = new URL(url);
   const https = target.protocol === 'https:';
@@ -134,27 +179,30 @@ export const checkSite: SiteChecker = (url, options) => {
   const started = now();
   const startedAt = performance.now();
 
-  return new Promise<SiteCheck>((resolve) => {
+  return new Promise<Attempt>((resolve) => {
     let certificate: TlsCertificate | null = null;
     let settled = false;
     let request: ClientRequest | undefined = undefined;
 
-    const finish = (check: Omit<SiteCheck, 'timestamp' | 'tls'>) => {
+    const finish = (check: Omit<SiteCheck, 'timestamp' | 'tls'>, notServed = false) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       request?.destroy();
-      resolve({ ...check, timestamp: started, tls: certificate });
+      resolve({ check: { ...check, timestamp: started, tls: certificate }, notServed });
     };
 
     const fail = (error: unknown) => {
-      finish({
-        status: 'down',
-        statusCode: null,
-        error: errorText(error, options.timeoutMs),
-        responseMs: null,
-        redirect: null,
-      });
+      finish(
+        {
+          status: 'down',
+          statusCode: null,
+          error: errorText(error, options.timeoutMs),
+          responseMs: null,
+          redirect: null,
+        },
+        notServedAtHost(error, certificate),
+      );
     };
 
     const timer = setTimeout(
@@ -260,4 +308,4 @@ export const checkSite: SiteChecker = (url, options) => {
       fail(error);
     }
   });
-};
+}

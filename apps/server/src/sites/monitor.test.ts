@@ -81,6 +81,23 @@ describe('SiteMonitor', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('may fall back to public DNS only for a Hosted Site a lookout.url label alone names', async () => {
+    const { monitor, calls } = makeMonitor();
+    monitor.updateContainers(
+      snapshot({
+        'lookout.url': 'https://blog.example/,https://shop.example/',
+        'traefik.http.routers.t.rule': 'Host(`routed.example`)',
+      }),
+    );
+    monitor.start();
+    await monitor.settled();
+    expect(Object.fromEntries(calls.map((c) => [c.url, c.options.publicFallback]))).toEqual({
+      'https://blog.example/': true,
+      'http://routed.example/': false,
+      'https://shop.example/': false,
+    });
+  });
+
   it('keeps "up since", "down since" and a response-time history in memory', async () => {
     const { monitor, results } = makeMonitor();
     const url = 'https://shop.example/';

@@ -62,6 +62,8 @@ export interface SiteCheck {
   redirect: string | null;
   /** The certificate for an https Hosted Site, or null for http or when none was received. */
   tls: TlsCertificate | null;
+  /** The Host does not serve it, so this check went through public DNS instead (ADR-0010). */
+  viaPublic?: true;
 }
 
 /** One point of a Hosted Site's response-time sparkline (the Live Window, ADR-0004). */

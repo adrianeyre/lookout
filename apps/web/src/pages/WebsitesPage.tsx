@@ -238,6 +238,11 @@ export function SiteRow({
           <span className="muted" data-testid="site-since">
             {siteSinceText(site, now)}
           </span>
+          {last?.viaPublic && (
+            <span className="muted" data-testid="site-via-public">
+              Checked at its public address
+            </span>
+          )}
           <SiteFlagBadge site={site} now={now} tls={tls} />
         </div>
         <div className="row__stats">
