@@ -149,6 +149,8 @@ const app = await buildApp({
   hostRoot: new FixtureHostRoot(config.hostRoot),
   // Use statfs's block size as is, so the overrides above are taken literally.
   blockUnitProbe: async (_path, _blocks, bsize) => bsize,
+  // Alerts are "sent" without an email server; Settings behaves as if one were set up.
+  sendAlert: async () => ({ ok: true }),
   heartbeatMs: Number(process.env.LOOKOUT_E2E_HEARTBEAT_MS ?? 1000),
   dockerRetryMs: 250,
   // The fake https Hosted Site's self-signed certificate is trusted, as a real CA's would be.

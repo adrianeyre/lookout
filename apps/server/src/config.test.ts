@@ -11,6 +11,8 @@ describe('loadConfig', () => {
     expect(loadConfig(base)).toEqual({
       bindAddress: '127.0.0.1',
       dataDir: null,
+      email: null,
+      publicUrl: null,
       port: 7777,
       hostRoot: '/host',
       sampleIntervalMs: 2000,
@@ -370,5 +372,50 @@ describe('bindAddressWarning (#122)', () => {
     }
     expect(bindAddressWarning('172.32.0.1')).not.toBeNull();
     expect(bindAddressWarning('100.128.0.1')).not.toBeNull();
+  });
+});
+
+describe('the email server for Alerts (ADR-0018)', () => {
+  const alerts = {
+    ...base,
+    LOOKOUT_DATA_DIR: '/data',
+    LOOKOUT_EMAIL_URL: 'https://mail.example/',
+    LOOKOUT_EMAIL_API_KEY: 'ek_secret',
+  };
+
+  it('is off unless set, and reads the server, its key and the dashboard address', () => {
+    expect(loadConfig(base)).toMatchObject({ email: null, publicUrl: null });
+    expect(loadConfig({ ...alerts, LOOKOUT_URL: 'https://lookout.example/' })).toMatchObject({
+      email: { url: 'https://mail.example', apiKey: 'ek_secret' },
+      publicUrl: 'https://lookout.example',
+    });
+  });
+
+  it('allows plain http only to this machine, as the key is sent to it', () => {
+    for (const url of ['http://127.0.0.1:4320', 'http://localhost:4320', 'http://[::1]:4320']) {
+      expect(loadConfig({ ...alerts, LOOKOUT_EMAIL_URL: url }).email?.url).toBe(url);
+    }
+    for (const url of ['http://mail.example', 'http://192.168.1.4', 'http://127.example']) {
+      expect(() => loadConfig({ ...alerts, LOOKOUT_EMAIL_URL: url }), url).toThrow(/https/);
+    }
+  });
+
+  it.each([
+    [{ LOOKOUT_EMAIL_API_KEY: '' }, /set together/],
+    [{ LOOKOUT_EMAIL_URL: '' }, /set together/],
+    [{ LOOKOUT_DATA_DIR: '' }, /needs LOOKOUT_DATA_DIR/],
+    [{ LOOKOUT_EMAIL_URL: 'https://user:hidden@mail.example' }, /LOOKOUT_EMAIL_URL must not/],
+    [{ LOOKOUT_EMAIL_API_KEY: 'hidden key' }, /LOOKOUT_EMAIL_API_KEY must not/],
+    [{ LOOKOUT_URL: 'javascript:hidden' }, /LOOKOUT_URL uses javascript/],
+    [{ LOOKOUT_URL: 'https://lookout.example/?a=hidden' }, /LOOKOUT_URL must not/],
+  ])('refuses %j without echoing it', (over, message) => {
+    let text = '';
+    try {
+      loadConfig({ ...alerts, ...over });
+    } catch (error) {
+      text = (error as Error).message;
+    }
+    expect(text).toMatch(message);
+    expect(text).not.toMatch(/hidden|ek_secret/);
   });
 });

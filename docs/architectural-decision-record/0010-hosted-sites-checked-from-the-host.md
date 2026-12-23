@@ -25,7 +25,7 @@ Hosted Site checks are the first requests Lookout makes of its own, so they have
 
 ## Consequences
 
-- Results live in memory only, like the Live Window ([ADR-0004](./0004-live-metrics-only.md)), and start empty after a restart. There are no alerts.
+- Results live in memory only, like the Live Window ([ADR-0004](./0004-live-metrics-only.md)), and start empty after a restart. There are no alerts. _Amended 23 December 2026:_ [ADR-0018](./0018-alerts-by-email.md) adds them; it keeps what it has sent, not check results.
 - A Hosted Site served by another machine, or on a port nothing on the Host listens on, shows as down unless a `lookout.url` label names it (checked publicly instead, as above) or its Container is labelled `lookout.check: public` (a `LOOKOUT_SITES` entry has no Container, so it is always checked at the Host).
 - Checking from outside the Host, or following redirects, would supersede this ADR.
 - **What a label may still choose** (a `GET` with no body read, to its own Container's published ports or a public address) is accepted. It **stops being true** if a check ever reads a body or sends anything but a `GET`, and is revisited by the next pen-test round, on 25 February 2027 at the latest.

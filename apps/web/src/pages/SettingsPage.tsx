@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type SubmitEvent } from 'react';
 import { MIN_PASSWORD_LENGTH } from '@lookout/shared';
 import { changePassword, passwordChangeable } from '../api.ts';
+import { AlertSettingsForm } from '../components/AlertSettings.tsx';
 import { PageGrid } from '../grid/PageGrid.tsx';
 import {
   MODES,
@@ -20,15 +21,19 @@ const MODE_HINTS: Record<Mode, string> = {
 };
 
 /**
- * Settings: the appearance, kept in this browser, and the password. Every mode and theme meets WCAG 2.2 AA, and a
- * change shows straight away. Radio groups, so the arrow keys move between choices.
+ * Settings: the appearance, kept in this browser, the Alerts and the password. Every mode and
+ * theme meets WCAG 2.2 AA, and a change shows straight away. Radio groups, so the arrow keys move between choices.
  */
 export function SettingsPage() {
   return (
     <PageGrid
       page="settings"
       title="Settings"
-      widgets={{ 'settings.appearance': <Appearance />, 'settings.password': <PasswordSettings /> }}
+      widgets={{
+        'settings.appearance': <Appearance />,
+        'settings.alerts': <AlertSettingsForm />,
+        'settings.password': <PasswordSettings />,
+      }}
     />
   );
 }

@@ -41,7 +41,8 @@ Website: [lookout.adrianeyre.co.uk](https://lookout.adrianeyre.co.uk) · Reposit
 - **Read at a glance.** Green means good, amber a warning and red critical, everywhere: CPU, memory, swap, every disc and core, the header, Containers, Hosted Sites and certificates, each with a word and a shape as well as the colour (WCAG 2.2 AA in every theme). Charts use other colours for plain categories, so a colour never says more than it means.
 - **Linked charts.** Point at a pie slice, bar, line or stacked-bar part and the text it stands for (the folder, legend item, table row or headline figure) is highlighted, and the other way round; click to keep it highlighted.
 - **Widgets you arrange.** Every section can be dragged, resized, pinned or hidden, from the mouse or the keyboard, and each page remembers its layout in your browser.
-- **Light and dark, six themes, and it works on a phone.** Settings (in the Menu) chooses System, Light or Dark and one of six themes, all meeting WCAG 2.2 AA, and changes the password. One small Container, no database server, no agents, no telemetry.
+- **Alerts by email, without the noise.** An email when a Container, website, certificate, disk or Docker stays wrong: each problem once, grouped, with every kind turned on or off in Settings. See [Alerts](#alerts).
+- **Light and dark, six themes, and it works on a phone.** Settings (in the Menu) chooses System, Light or Dark and one of six themes, all meeting WCAG 2.2 AA, sets up Alerts and changes the password. One small Container, no database server, no agents, no telemetry.
 
 ## Quick start
 
@@ -78,25 +79,28 @@ Then open `http://<that address>:7777` and sign in. To reach it by a name instea
 
 Everything is set by environment variable, in `.env` next to `compose.yaml`.
 
-| Variable                      | Default        | What it does                                                                                                                                                                                                                                                                           |
-| ----------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LOOKOUT_PASSWORD_HASH`       | _(required)_   | Argon2id hash of the login password, from `hash-password`. Only the hash is ever stored.                                                                                                                                                                                               |
-| `LOOKOUT_SESSION_SECRET`      | _(required)_   | Part of the key that signs session cookies. At least 32 random bytes; `openssl rand -base64 32` makes one. A repeated, patterned or placeholder value is refused at start.                                                                                                             |
-| `LOOKOUT_BIND_ADDRESS`        | `127.0.0.1`    | The IP address to listen on: your Tailscale or LAN address. Required by `compose.yaml`. Never a public address, and avoid `0.0.0.0` on a public Host.                                                                                                                                  |
-| `DOCKER_GID`                  | _(required)_   | Compose only: the Docker socket's group (`stat -c %g /var/run/docker.sock`), so the non-root Image can reach it.                                                                                                                                                                       |
-| `LOOKOUT_PORT`                | `7777`         | The port to listen on.                                                                                                                                                                                                                                                                 |
-| `LOOKOUT_HOST_ROOT`           | `/host`        | Where the Host's root filesystem is mounted inside the Container.                                                                                                                                                                                                                      |
-| `LOOKOUT_SAMPLE_INTERVAL_MS`  | `2000`         | How often Host Metrics are sampled, 250 to 60000 ms.                                                                                                                                                                                                                                   |
-| `LOOKOUT_LIVE_WINDOW_MINUTES` | `15`           | How much history the sparklines keep, in memory only, 1 to 60 minutes.                                                                                                                                                                                                                 |
-| `LOOKOUT_WARN_PERCENT`        | `80`           | Amber threshold for CPU, memory, swap and disk.                                                                                                                                                                                                                                        |
-| `LOOKOUT_CRITICAL_PERCENT`    | `90`           | Red threshold. Must be higher than the warn threshold.                                                                                                                                                                                                                                 |
-| `LOOKOUT_SESSION_IDLE_DAYS`   | `7`            | Sign out after this many days without a visit, 1 to 365.                                                                                                                                                                                                                               |
-| `LOOKOUT_SESSION_MAX_DAYS`    | `30`           | Sign out this many days after signing in, however often you visit, 1 to 365. Must be at least `LOOKOUT_SESSION_IDLE_DAYS`.                                                                                                                                                             |
-| `LOOKOUT_HOSTNAMES`           | _(none)_       | Host names Lookout answers to, comma-separated (for example `server.tailnet.ts.net`). IP addresses and `localhost` always work; any other name is refused, which stops DNS rebinding.                                                                                                  |
-| `LOOKOUT_SECURE_COOKIE`       | `false`        | `true` always marks the session cookie `Secure`, for an HTTPS proxy that does not send `X-Forwarded-Proto`. Signing in over plain HTTP then fails.                                                                                                                                     |
-| `LOOKOUT_DATA_DIR`            | _(none)_       | Where a password changed in Settings is kept, as an Argon2id hash in `password.json` (mode 600), and Site Stats' totals in `stats.db`. `compose.yaml` sets `/data` on the `lookout-data` volume. Unset, the password can only be changed in `.env` and Site Stats are lost on restart. |
-| `LOG_LEVEL`                   | `info`         | Server log level: `warn`, `info` or `debug`.                                                                                                                                                                                                                                           |
-| `DOCKER_HOST`                 | _(the socket)_ | Optional: another Engine address, `unix:///path` or `tcp://host:2375`. TLS is not supported.                                                                                                                                                                                           |
+| Variable                      | Default        | What it does                                                                                                                                                                                                                                                                                                          |
+| ----------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOOKOUT_PASSWORD_HASH`       | _(required)_   | Argon2id hash of the login password, from `hash-password`. Only the hash is ever stored.                                                                                                                                                                                                                              |
+| `LOOKOUT_SESSION_SECRET`      | _(required)_   | Part of the key that signs session cookies. At least 32 random bytes; `openssl rand -base64 32` makes one. A repeated, patterned or placeholder value is refused at start.                                                                                                                                            |
+| `LOOKOUT_BIND_ADDRESS`        | `127.0.0.1`    | The IP address to listen on: your Tailscale or LAN address. Required by `compose.yaml`. Never a public address, and avoid `0.0.0.0` on a public Host.                                                                                                                                                                 |
+| `DOCKER_GID`                  | _(required)_   | Compose only: the Docker socket's group (`stat -c %g /var/run/docker.sock`), so the non-root Image can reach it.                                                                                                                                                                                                      |
+| `LOOKOUT_PORT`                | `7777`         | The port to listen on.                                                                                                                                                                                                                                                                                                |
+| `LOOKOUT_HOST_ROOT`           | `/host`        | Where the Host's root filesystem is mounted inside the Container.                                                                                                                                                                                                                                                     |
+| `LOOKOUT_SAMPLE_INTERVAL_MS`  | `2000`         | How often Host Metrics are sampled, 250 to 60000 ms.                                                                                                                                                                                                                                                                  |
+| `LOOKOUT_LIVE_WINDOW_MINUTES` | `15`           | How much history the sparklines keep, in memory only, 1 to 60 minutes.                                                                                                                                                                                                                                                |
+| `LOOKOUT_WARN_PERCENT`        | `80`           | Amber threshold for CPU, memory, swap and disk.                                                                                                                                                                                                                                                                       |
+| `LOOKOUT_CRITICAL_PERCENT`    | `90`           | Red threshold. Must be higher than the warn threshold.                                                                                                                                                                                                                                                                |
+| `LOOKOUT_SESSION_IDLE_DAYS`   | `7`            | Sign out after this many days without a visit, 1 to 365.                                                                                                                                                                                                                                                              |
+| `LOOKOUT_SESSION_MAX_DAYS`    | `30`           | Sign out this many days after signing in, however often you visit, 1 to 365. Must be at least `LOOKOUT_SESSION_IDLE_DAYS`.                                                                                                                                                                                            |
+| `LOOKOUT_HOSTNAMES`           | _(none)_       | Host names Lookout answers to, comma-separated (for example `server.tailnet.ts.net`). IP addresses and `localhost` always work; any other name is refused, which stops DNS rebinding.                                                                                                                                 |
+| `LOOKOUT_SECURE_COOKIE`       | `false`        | `true` always marks the session cookie `Secure`, for an HTTPS proxy that does not send `X-Forwarded-Proto`. Signing in over plain HTTP then fails.                                                                                                                                                                    |
+| `LOOKOUT_DATA_DIR`            | _(none)_       | Where a password changed in Settings is kept, as an Argon2id hash in `password.json` (mode 600), Site Stats' totals in `stats.db`, and the Alerts chosen in Settings. `compose.yaml` sets `/data` on the `lookout-data` volume. Unset, the password can only be changed in `.env` and Site Stats are lost on restart. |
+| `LOOKOUT_EMAIL_URL`           | _(none)_       | The [email-platform](https://github.com/adrianeyre/email-platform) server that [Alerts](#alerts) are sent through. It must be https, unless it is on this machine (`http://127.0.0.1:4320`). Needs `LOOKOUT_EMAIL_API_KEY` and `LOOKOUT_DATA_DIR`.                                                                    |
+| `LOOKOUT_EMAIL_API_KEY`       | _(none)_       | An API key for that server. It is never logged or sent to the browser.                                                                                                                                                                                                                                                |
+| `LOOKOUT_URL`                 | _(none)_       | Lookout's own address, such as `https://lookout.home`, for the **Open Lookout** button in an Alert.                                                                                                                                                                                                                   |
+| `LOG_LEVEL`                   | `info`         | Server log level: `warn`, `info` or `debug`.                                                                                                                                                                                                                                                                          |
+| `DOCKER_HOST`                 | _(the socket)_ | Optional: another Engine address, `unix:///path` or `tcp://host:2375`. TLS is not supported.                                                                                                                                                                                                                          |
 
 Hosted Sites ([Websites](#websites)):
 
@@ -214,6 +218,37 @@ If Caddy runs in a Container, bind-mount the Host's `/var/log/caddy` into it (`-
 
 The Host page's **Docker disk** Widget shows images, Containers, volumes and build cache, each with how much `docker system prune` could reclaim. Lookout only measures here: it never prunes.
 
+## Alerts
+
+Lookout can email you when something stays wrong ([ADR-0018](docs/architectural-decision-record/0018-alerts-by-email.md)). **Settings → Alerts** sets the address and turns each kind on or off:
+
+| Alert                | Sent when                                                                                     | At first |
+| -------------------- | --------------------------------------------------------------------------------------------- | -------- |
+| Container problems   | Unhealthy, restarting or failed for 5 minutes. Stopping a Container is not a problem.         | On       |
+| Website down         | Every check has failed for 5 minutes                                                          | On       |
+| Certificate problems | At red: expired, expiring within `LOOKOUT_TLS_CRITICAL_DAYS`, not trusted or for another name | On       |
+| Disk nearly full     | At red (`LOOKOUT_CRITICAL_PERCENT`) for 10 minutes                                            | On       |
+| Memory nearly full   | At red for 15 minutes                                                                         | On       |
+| CPU busy             | At red on average for 30 minutes                                                              | Off      |
+| Docker unavailable   | Lookout has not reached Docker for 5 minutes                                                  | On       |
+| Back to normal       | A problem you were told about is over                                                         | Off      |
+
+Each problem is sent once, not every few minutes. Problems are grouped into one email, there are at least 15 minutes between emails, and a problem that keeps coming back is sent at most every 6 hours. A restart of Lookout sends nothing again.
+
+Emails go through an [email-platform](https://github.com/adrianeyre/email-platform) server, with its `lookout-alert` template. To set it up:
+
+1. In email-platform, add the template and make a key for Lookout:
+
+   ```sh
+   pnpm cli templates:add-built-ins --set lookout --application Lookout
+   pnpm cli apikey:create lookout --application Lookout
+   ```
+
+2. In Lookout's `.env`, set `LOOKOUT_EMAIL_URL` and `LOOKOUT_EMAIL_API_KEY`, and `LOOKOUT_URL` if you want a link back. Then run `docker compose up -d`.
+3. In **Settings → Alerts**, save your address and choose **Send a test email**.
+
+Lookout cannot tell you that the Host itself is down: it runs on it.
+
 ## Changing the password
 
 **Settings → Password** changes it: type the current password, then the new one (at least 8 characters) twice. Every other browser is signed out; yours stays signed in. A wrong current password counts against the same limit as a failed sign-in. The new password is kept as an Argon2id hash in `LOOKOUT_DATA_DIR` (the `lookout-data` volume in `compose.yaml`), never the password itself ([ADR-0012](docs/architectural-decision-record/0012-password-changed-in-settings.md)).
@@ -240,6 +275,8 @@ Lookout is built for one person watching their own server over a private network
   - **`CF-Connecting-IP`:** believed only from loopback, so nobody else can make up visitors with it.
   - **Measure now:** only reads (Docker's `/system/df` and an lstat walk of a site's folder) and never prunes. It runs one at a time, behind the same session and `Origin` checks as every other action ([v1.2 security review](docs/security-review-v1.2.md)).
 - The [v1 security review](docs/security-review-v1.md) lists every check and its test. Please report vulnerabilities privately through [GitHub's security advisories](https://github.com/adrianeyre/lookout/security/advisories/new), not in a public issue.
+
+- **Alerts.** Emails go only to the server named in `LOOKOUT_EMAIL_URL`, over https or this machine's loopback, and redirects are not followed. An Alert names the Host, Containers, Hosted Sites and mount points, but never an environment value or a log line. The API key stays on the server: Settings only learns whether one is set.
 
 ### Narrowing Docker access
 

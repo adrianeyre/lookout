@@ -49,6 +49,26 @@ test('the chosen mode and theme apply at once and survive a reload', async ({ pa
   expect(await background()).toBe('rgb(246, 248, 250)');
 });
 
+test('Alerts are chosen in Settings, kept by the server, and can be tried out', async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto('/settings');
+  const alerts = page.getByRole('region', { name: 'Alerts' }).first();
+  const test = alerts.getByRole('button', { name: 'Send a test email' });
+  await expect(test).toBeDisabled();
+  await alerts.getByLabel('Email address').fill('you@example.com');
+  await alerts.getByRole('checkbox', { name: /^CPU busy/ }).check();
+  await alerts.getByRole('button', { name: 'Save Alerts' }).click();
+  await expect(alerts.getByRole('status')).toHaveText('Saved.');
+
+  await page.reload();
+  await expect(alerts.getByLabel('Email address')).toHaveValue('you@example.com');
+  await expect(alerts.getByRole('checkbox', { name: /^CPU busy/ })).toBeChecked();
+  await test.click();
+  await expect(alerts.getByRole('status')).toHaveText('Test email sent to you@example.com.');
+});
+
 // WCAG 2.2 AA on every mode and theme, on the Host and Settings pages.
 for (const mode of MODES) {
   test(`every theme meets WCAG 2.2 AA in ${mode}`, async ({ page }) => {

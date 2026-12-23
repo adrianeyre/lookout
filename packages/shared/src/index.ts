@@ -178,3 +178,20 @@ export {
   type SoftwareState,
   type SoftwareVersion,
 } from './software.ts';
+export {
+  ALERTS_PATH,
+  ALERTS_TEST_PATH,
+  ALERT_DELAY_MINUTES,
+  ALERT_EMAIL_GAP_MINUTES,
+  ALERT_KINDS,
+  ALERT_KIND_INFO,
+  ALERT_REPEAT_HOURS,
+  MAX_EMAIL_LENGTH,
+  defaultAlertSettings,
+  isEmailAddress,
+  type AlertKind,
+  type AlertKindInfo,
+  type AlertSettings,
+  type AlertsInfo,
+  type ProblemKind,
+} from './alerts.ts';

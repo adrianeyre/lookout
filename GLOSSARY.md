@@ -83,3 +83,7 @@ _Avoid_: Access log (that is the proxy's file), Container logs, history
 **Site Size**:
 The disk and Docker space a Hosted Site takes: its Compose Project's volumes, Images and writable layers, or the folder it serves. It is measured once a day and on Measure now.
 _Avoid_: Footprint, usage
+
+**Alert**:
+An email Lookout sends when a problem on the Host has lasted. Each kind is turned on or off in Settings, and one Alert can hold several problems.
+_Avoid_: Notification, alarm, warning (that is amber on a page)

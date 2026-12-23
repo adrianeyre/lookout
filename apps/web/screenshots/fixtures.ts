@@ -3,6 +3,7 @@
  * here is made up and fixed, so screenshots change only when the UI does. Nothing is read
  * from Docker or a real Host.
  */
+import { defaultAlertSettings, type AlertsInfo } from '@lookout/shared';
 import type {
   ContainerDetail,
   ContainersSnapshot,
@@ -942,4 +943,13 @@ export const IMAGES: ImagesSnapshot = {
       'backup-nightly',
     ]),
   ],
+};
+
+/** Alerts as Settings shows them, with the starting choices. */
+export const ALERTS: AlertsInfo = {
+  configured: true,
+  saveable: true,
+  settings: { ...defaultAlertSettings(), email: 'you@example.com' },
+  lastSentAt: NOW - 3 * DAY,
+  lastError: null,
 };

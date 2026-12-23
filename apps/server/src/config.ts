@@ -75,6 +75,18 @@ export interface Config {
    * `<name>-<version>…` (Blender's download), read under the Host root for the Software page.
    */
   softwareDirs: string[];
+  /** Where Alerts are sent from (ADR-0018), or null: Lookout then sends no email. */
+  email: EmailConfig | null;
+  /** LOOKOUT_URL: Lookout's own address, for the "Open Lookout" link in an Alert. */
+  publicUrl: string | null;
+}
+
+/** An email-platform server and an API key for it. */
+export interface EmailConfig {
+  /** LOOKOUT_EMAIL_URL, without a trailing slash. */
+  url: string;
+  /** LOOKOUT_EMAIL_API_KEY. A secret: never logged, and never sent anywhere but `url`. */
+  apiKey: string;
 }
 
 /** Where nvm keeps Node on the Host unless LOOKOUT_NVM_DIR says otherwise (#35). */
@@ -238,6 +250,14 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
   const softwarePackages = packageList(read('LOOKOUT_SOFTWARE') ?? '', problems);
   const softwareDirs = folderList(read('LOOKOUT_SOFTWARE_DIRS') ?? '', problems);
 
+  const publicUrl = baseUrl(read('LOOKOUT_URL'), 'LOOKOUT_URL', problems);
+  const email = emailConfig(
+    read('LOOKOUT_EMAIL_URL'),
+    read('LOOKOUT_EMAIL_API_KEY'),
+    dataDir,
+    problems,
+  );
+
   // Never echo secret values in error messages.
   const passwordHash = read('LOOKOUT_PASSWORD_HASH');
   if (passwordHash === undefined) {
@@ -303,7 +323,61 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     nvmDir,
     softwarePackages,
     softwareDirs,
+    email,
+    publicUrl,
   };
+}
+
+/** An http(s) URL to add paths to: no credentials, query or trailing slash. */
+function baseUrl(raw: string | undefined, name: string, problems: string[]): string | null {
+  if (raw === undefined) return null;
+  const parsed = parseSiteUrl(raw);
+  // The value is not echoed: it may hold credentials.
+  if ('problem' in parsed) {
+    problems.push(`${name} ${parsed.problem}`);
+    return null;
+  }
+  if (new URL(parsed.url).search !== '') {
+    problems.push(`${name} must not contain a query`);
+    return null;
+  }
+  return parsed.url.replace(/\/+$/, '');
+}
+
+/**
+ * LOOKOUT_EMAIL_URL and LOOKOUT_EMAIL_API_KEY: both or neither. The key travels in a header, so
+ * plain http is only accepted to this machine itself.
+ */
+function emailConfig(
+  rawUrl: string | undefined,
+  apiKey: string | undefined,
+  dataDir: string | null,
+  problems: string[],
+): EmailConfig | null {
+  if (rawUrl === undefined && apiKey === undefined) return null;
+  if (rawUrl === undefined || apiKey === undefined) {
+    problems.push('LOOKOUT_EMAIL_URL and LOOKOUT_EMAIL_API_KEY must be set together');
+    return null;
+  }
+  if (dataDir === null) {
+    problems.push('LOOKOUT_EMAIL_URL needs LOOKOUT_DATA_DIR, where Alert settings are kept');
+  }
+  if (!/^[\x21-\x7e]+$/.test(apiKey)) {
+    problems.push('LOOKOUT_EMAIL_API_KEY must not contain spaces or control characters');
+  }
+  const url = baseUrl(rawUrl, 'LOOKOUT_EMAIL_URL', problems);
+  if (url === null) return null;
+  const { protocol, hostname } = new URL(url);
+  const loopback =
+    hostname === 'localhost' ||
+    hostname === '[::1]' ||
+    (isIP(hostname) === 4 && hostname.startsWith('127.'));
+  if (protocol === 'http:' && !loopback) {
+    problems.push(
+      'LOOKOUT_EMAIL_URL must use https, unless it is on this machine (127.0.0.1), as the API key is sent to it',
+    );
+  }
+  return { url, apiKey };
 }
 
 /** LOOKOUT_SOFTWARE_DIRS: comma-separated absolute folders on the Host, at most 8. */

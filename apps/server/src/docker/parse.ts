@@ -33,6 +33,7 @@ export interface EngineInspect {
   State?: {
     Status?: string;
     ExitCode?: number;
+    OOMKilled?: boolean;
     StartedAt?: string;
     FinishedAt?: string;
     Health?: { Status?: string } | null;
@@ -139,6 +140,7 @@ export function inspectedFromEngine(
     finishedAt,
     // A Container that has never run has no exit code, whatever Docker's default says.
     exitCode: startedAt === null ? null : (container.State?.ExitCode ?? null),
+    ...(container.State?.OOMKilled === true ? { oomKilled: true } : {}),
     ports: portsFrom(container.NetworkSettings?.Ports),
     labels,
     ...(imageClaimsSelf ? { selfClaimedByImage: true } : {}),
@@ -185,6 +187,7 @@ export function summaryOf(container: InspectedContainer): ContainerSummary {
     startedAt: container.startedAt,
     finishedAt: container.finishedAt,
     exitCode: container.exitCode,
+    ...(container.oomKilled ? { oomKilled: true } : {}),
     ports: container.ports,
     labels: container.labels,
     maskedLabels: [],

@@ -27,7 +27,7 @@ Reviewed: 25 November 2026, at the commit that adds this file.
 
 - **Checks at the Host see only the Host.** They cannot detect DNS, port-forwarding or upstream faults (ADR-0002, ADR-0010). `lookout.check: public` checks through public DNS for the Containers that want it, never to an internal address. **Stops being true** if Lookout is asked to monitor sites it does not host; revisited by the next pen-test round, 25 February 2027.
 - **A check reaches whatever listens on the Host's loopback at the URL's port.** That is how a check at the Host works. Since 25 November 2026 a label can reach only port 80, 443 or a port its own Container publishes; any other port must be listed in `LOOKOUT_SITES` by the operator (item 3). **Stops being true** on 25 February 2027 (the next round), or sooner if a check ever reads a body or sends anything but a `GET`.
-- **Hosted Site state lives in memory**, like the Live Window (ADR-0004). It starts empty after a restart. There are no alerts. **Stops being true** if alerts are added, which would need state that survives a restart.
+- **Hosted Site state lives in memory**, like the Live Window (ADR-0004). It starts empty after a restart. There are no alerts. **Stops being true** if alerts are added, which would need state that survives a restart. _Since 23 December 2026 there are Alerts ([ADR-0018](architectural-decision-record/0018-alerts-by-email.md)): only what was emailed about is kept, in `LOOKOUT_DATA_DIR`._
 
 ## How to repeat this review
 

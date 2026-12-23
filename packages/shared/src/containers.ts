@@ -35,6 +35,8 @@ export interface ContainerSummary {
   finishedAt: number | null;
   /** The last exit code, or null if the Container has never exited. */
   exitCode: number | null;
+  /** True when the kernel killed it for running out of memory when it last stopped. */
+  oomKilled?: boolean;
   ports: PublishedPort[];
   /** Label values; a value that looks like a secret is SECRET_MASK until revealed (H8). */
   labels: Record<string, string>;
