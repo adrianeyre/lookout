@@ -19,6 +19,7 @@ import { HealthBadge, StateBadge } from '../components/ContainerBits.tsx';
 import { Link } from '../components/Link.tsx';
 import { formatAgo, formatBytes, formatPercent } from '../format.ts';
 import { PageGrid } from '../grid/PageGrid.tsx';
+import { SiteLogCard } from '../components/SiteLog.tsx';
 import { useNow } from '../hooks.ts';
 import { useLiveEvent } from '../live.ts';
 import { PATHS, containerPath } from '../router.ts';
@@ -691,6 +692,7 @@ export function SiteStatsPage({ id }: { id: string }) {
         ),
         'site.tls': <TlsCard stats={value} now={now} />,
         'site.containers': <ContainersCard site={site} containers={containers} />,
+        'site.log': <SiteLogCard key={id} id={id} />,
       }}
     />
   );

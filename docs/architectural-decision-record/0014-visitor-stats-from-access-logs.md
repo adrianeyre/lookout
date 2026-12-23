@@ -21,6 +21,10 @@ Each request counts towards the host its `Host` header names, and a Hosted Site 
 
 Lookout's own Hosted Site checks (its user agent) are never counted.
 
+## The requests log
+
+Added 23 December 2026. Counts cannot answer "who is causing these 404s?", so a Site Stats page also lists the Hosted Site's latest 200 requests, all of them or only 4xx and 5xx: time, status, method, path, client address and user agent. They are read from the end of the access logs when the page asks, searching at most 64 MiB, and are never stored, cached or logged by Lookout. The query string is left out, and so are Lookout's own checks. The address is shown to whoever is signed in, who can already read every Container's logs.
+
 ## What protects it
 
 - **Only counts are stored, never an IP address.** Visitor addresses are held in memory only for the open hour and day. So after a restart, someone seen both before and after it counts twice that day.

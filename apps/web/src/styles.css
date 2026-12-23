@@ -3291,6 +3291,65 @@ tr.hl[data-highlight='on'] {
   font-size: 0.8rem;
 }
 
+.site-log__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-block: var(--space-2);
+}
+
+/* The table scrolls sideways inside its Widget on a phone, never the page. */
+.site-log__scroll {
+  overflow-x: auto;
+}
+
+.site-log {
+  inline-size: 100%;
+  min-inline-size: 44rem;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.site-log th,
+.site-log td {
+  padding: var(--space-1) var(--space-2);
+  border-block-start: 1px solid var(--color-border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.site-log thead th {
+  border-block-start: 0;
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.site-log__time {
+  white-space: nowrap;
+}
+
+.site-log__request,
+.site-log__agent {
+  overflow-wrap: anywhere;
+}
+
+.site-log__request {
+  font-family: var(--font-mono);
+}
+
+.site-log__status {
+  font-weight: 600;
+}
+
+.site-log__status--warn {
+  color: var(--color-warn);
+}
+
+.site-log__status--critical {
+  color: var(--color-critical);
+}
+
 .site-containers {
   display: grid;
   gap: var(--space-2);

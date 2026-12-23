@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { SiteStats, StatsOverview } from '@lookout/shared';
+import type { SiteLog, SiteStats, StatsOverview } from '@lookout/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { caddyLog } from '../test-support/caddy-log.ts';
 import { FakeDocker, makeContainer } from '../test-support/fake-docker.ts';
@@ -187,6 +187,36 @@ describe('Site Stats API', () => {
     expect(
       (await get(instance, cookie, `/api/stats/sites/${encodeURIComponent(SHOP)}`)).statusCode,
     ).toBe(404);
+  });
+
+  it("lists a site's requests from the access logs", async () => {
+    const now = Date.now();
+    const { config } = await withLogs(
+      caddyLog([
+        { ts: now - 2000, host: 'shop.example', uri: '/' },
+        { ts: now - 1000, host: 'shop.example', uri: '/.env', status: 404, remoteIp: '192.0.2.3' },
+        { ts: now, host: 'elsewhere.example' },
+      ]),
+    );
+    const { instance, cookie } = await start({ config });
+    const log = `/api/stats/sites/${SHOP_ID}/log`;
+    const all = (await get(instance, cookie, log)).json<SiteLog>();
+    expect(all.entries.map((e) => e.path)).toEqual(['/.env', '/']);
+    const errors = (await get(instance, cookie, `${log}?filter=errors`)).json<SiteLog>();
+    expect(errors.entries).toMatchObject([{ path: '/.env', status: 404, ip: '192.0.2.3' }]);
+
+    expect((await get(instance, cookie, `${log}?filter=x`)).statusCode).toBe(400);
+    expect((await get(instance, cookie, '/api/stats/sites/0123456789abcdef/log')).statusCode).toBe(
+      404,
+    );
+    const signedOut = await instance.inject({ method: 'GET', url: log, headers: { host: HOST } });
+    expect(signedOut.statusCode).toBe(401);
+  });
+
+  it('says the requests log is not configured without access logs', async () => {
+    const { instance, cookie } = await start();
+    const log = await get(instance, cookie, `/api/stats/sites/${SHOP_ID}/log`);
+    expect(log.json()).toEqual({ source: 'not-configured', entries: [], truncated: false });
   });
 
   it('needs a session', async () => {

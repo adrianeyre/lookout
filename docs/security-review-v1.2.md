@@ -36,7 +36,7 @@ Reviewed: 26 November 2026, at the commit that adds this file.
 
 - **Visitors are an estimate.** Addresses are not stored, so someone seen before and after a restart counts twice that day, and past the memory cap each new address counts as new. People behind one NAT count as one visitor. **Stops being true** if visitor addresses are ever stored (they must not be, ADR-0014).
 - **Anyone can make requests look like bots or people.** The user agent is the client's to choose. Bot counts are a guide, not a defence.
-- **Raw access logs hold IP addresses.** They are the proxy's files, kept under its own retention (the README suggests 7 days), never copied by Lookout.
+- **Raw access logs hold IP addresses.** They are the proxy's files, kept under its own retention (the README suggests 7 days), never copied by Lookout. Since 23 December 2026 the requests log shows a site's latest requests, addresses included, to a signed-in browser: read on demand, never stored, without query strings (`log-reader.test.ts`, ADR-0014).
 
 ## How to repeat this review
 

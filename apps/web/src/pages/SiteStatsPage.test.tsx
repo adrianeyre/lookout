@@ -380,6 +380,11 @@ describe('SiteStatsPage', () => {
   it('asks for the range chosen, and goes back to Websites', async () => {
     const fetch = vi.fn((url: string) => {
       if (url === '/api/stats') return Promise.resolve(new Response(JSON.stringify(overview())));
+      if (url.includes('/log?')) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ source: 'no-entries', entries: [], truncated: false })),
+        );
+      }
       const range = new URL(url, 'http://x').searchParams.get('range') as SiteStats['range'];
       return Promise.resolve(
         new Response(JSON.stringify(stats({ range, bucket: range === '24h' ? 'hour' : 'day' }))),

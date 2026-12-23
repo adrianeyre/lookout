@@ -295,6 +295,13 @@ export const PAGE_WIDGETS: Readonly<Record<GridPage, readonly WidgetSpec[]>> = {
       min: MIN,
       grows: 60,
     },
+    {
+      id: 'site.log',
+      title: 'Requests log',
+      initial: { x: 0, y: 90, w: 12, h: 30 },
+      min: { w: 6, h: 12 },
+      grows: LONG,
+    },
   ],
   settings: [
     {

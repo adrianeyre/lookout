@@ -4,6 +4,8 @@ import {
   type ContainerSummary,
   type DockerDiskPoint,
   type HostedSite,
+  type SiteLog,
+  type SiteLogFilter,
   type SiteStats,
   type SiteSummary,
   type SizePoint,
@@ -20,6 +22,7 @@ import type { HostRoot } from '../host-root.ts';
 import type { SiteMonitor } from '../sites/monitor.ts';
 import { caddyJson, hostKey, siteHostKey } from './access-log.ts';
 import { AccessLogFollower } from './follower.ts';
+import { AccessLogReader } from './log-reader.ts';
 import { Histogram } from './histogram.ts';
 import { SizeMeasurer, sizeSubject } from './sizes.ts';
 import { StatsStore, type TrafficRow, type UptimeRow } from './store.ts';
@@ -70,6 +73,7 @@ type Parts = {
 export class StatsService {
   readonly #options: StatsServiceOptions & { now: () => number };
   readonly #parts: Parts | null;
+  readonly #logs: AccessLogReader | null;
   readonly error: string | null;
   #timer: NodeJS.Timeout | undefined;
   #lastPrune = 0;
@@ -81,6 +85,14 @@ export class StatsService {
     this.#options = { now: Date.now, ...options };
     const { config, log } = options;
     const now = this.#options.now;
+    this.#logs =
+      config.accessLogs === null
+        ? null
+        : new AccessLogReader({
+            pattern: config.accessLogs,
+            hostRoot: options.hostRoot,
+            format: caddyJson,
+          });
     let parts: Parts | null = null;
     let error: string | null = null;
     try {
@@ -318,6 +330,19 @@ export class StatsService {
       tlsValidTo: tlsValidTo(site, store),
       sizes: { source: subject.source, subject: subject.subject, points: sizePoints },
     };
+  }
+
+  /**
+   * A Hosted Site's latest requests, or null when no Hosted Site has that ID. Read from the
+   * access logs each time; nothing is kept, so it needs no stats store (ADR-0014).
+   */
+  async siteLog(id: string, filter: SiteLogFilter): Promise<SiteLog | null> {
+    const site = this.#options.sites.snapshot.sites.find((s) => s.id === id);
+    if (!site) return null;
+    if (!this.#logs) return { source: 'not-configured', entries: [], truncated: false };
+    const host = siteHostKey(site.url);
+    if (host === null) return { source: 'no-entries', entries: [], truncated: false };
+    return this.#logs.read(host, filter);
   }
 
   #trafficSource(host: string): TrafficSource {
