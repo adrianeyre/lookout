@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.0](https://github.com/adrianeyre/lookout/compare/v1.11.0...v1.12.0) (2026-12-23)
+
+### Features
+
+* email Alerts for problems that last, chosen in Settings ([d200780](https://github.com/adrianeyre/lookout/commit/d2007808c583b9f602d7f88557f651ff3155b389))
+
 ## [1.11.0](https://github.com/adrianeyre/lookout/compare/v1.10.0...v1.11.0) (2026-12-23)
 
 ### Features
