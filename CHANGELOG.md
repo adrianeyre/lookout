@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.11.0](https://github.com/adrianeyre/lookout/compare/v1.10.0...v1.11.0) (2026-12-23)
+
+### Features
+
+* show each website's latest requests on its Site Stats page ([791445f](https://github.com/adrianeyre/lookout/commit/791445fdac39bd0e1945e86e2052b756a6a8f9bd))
+
+### Bug Fixes
+
+* check a site the Host does not serve at its public address ([225be5f](https://github.com/adrianeyre/lookout/commit/225be5f3cd919c0fbd37b6e3e1cf93044a500984))
+
 ## [1.10.0](https://github.com/adrianeyre/lookout/compare/v1.9.0...v1.10.0) (2026-12-18)
 
 ### Features
