@@ -139,7 +139,7 @@ Every check is one `GET` that does not follow redirects. A response below 500 is
 
 **Not monitored.** A web app with no Traefik router, `lookout.url` label or `LOOKOUT_SITES` entry is not a Hosted Site, so it would silently not appear. Below the list, **Not monitored** names every running Container that publishes a TCP port on the Host but has neither label, with its ports and a link to it. Add `lookout.url: "http://localhost:3000/"` (its own URL) to its Container to check it, or list the URL in `LOOKOUT_SITES`. Containers that are already Hosted Sites, and those that publish no port, are not listed.
 
-**Checks connect to the Host itself** (`127.0.0.1`), sending the site's hostname in the request and the TLS handshake, so they work without hairpin NAT or split DNS ([ADR-0010](docs/architectural-decision-record/0010-hosted-sites-checked-from-the-host.md)). That means they cannot see DNS or port-forwarding faults outside the Host. To check a Container's sites through their public URL instead, label it `lookout.check: public`. Lookout never sends alerts; it is a dashboard.
+**Checks connect to the Host itself** (`127.0.0.1`), sending the site's hostname in the request and the TLS handshake, so they work without hairpin NAT or split DNS ([ADR-0010](docs/architectural-decision-record/0010-hosted-sites-checked-from-the-host.md)). That means they cannot see DNS or port-forwarding faults outside the Host. If the Host does not serve a site a `lookout.url` label names (the connection or TLS handshake is refused, as with a tunnel straight to its Container), Lookout checks its public address instead and says so. To always check a Container's sites through their public URL, label it `lookout.check: public`. Lookout never sends alerts; it is a dashboard.
 
 ## Software
 
@@ -169,7 +169,10 @@ Each row on the **Websites** page shows today's visitors and a 7-day sparkline, 
 - visitors, page views and requests, people and bots, and status codes (2xx, 3xx, 4xx and 5xx);
 - response time (p50 and p95), and the top 10 pages and referrer domains;
 - uptime and latency, from the checks Lookout already runs, and how many days the certificate has left;
-- disk and Docker space over 90 days, with **Measure now**, and the Compose Project's Containers.
+- disk and Docker space over 90 days, with **Measure now**, and the Compose Project's Containers;
+- a **requests log**: the latest 200 requests from the access logs, or only the 4xx and 5xx ones, with their time, status, path, client address and user agent. It is read when you open the page or press **Refresh**, and never stored. Query strings and Lookout's own checks are left out. Compressed, rotated logs are not searched.
+
+A site that does not go through that proxy, such as one a tunnel sends straight to its Container, has no visitor figures or requests log. Its Containers' own logs are on their pages.
 
 Totals are kept by hour for 48 hours and by day for `LOOKOUT_STATS_RETENTION_DAYS`, in `stats.db` in `LOOKOUT_DATA_DIR`. Only counts and sizes are stored, never an IP address ([ADR-0013](docs/architectural-decision-record/0013-daily-stats-history-on-disk.md)).
 
@@ -232,6 +235,7 @@ Lookout is built for one person watching their own server over a private network
 - **Deleting Images.** Only an Image no Container (running or stopped) was created from, checked by the server just before, by its ID only, with one of its names typed to confirm, the session and `Origin` checks, one at a time, and never forced. An Image built on the Host cannot be brought back ([ADR-0017](docs/architectural-decision-record/0017-unused-images-can-be-deleted.md)).
 - **Site Stats.**
   - **Stored:** only counts and sizes, in `stats.db` in `LOOKOUT_DATA_DIR`. Client IP addresses are held in memory for the current hour and day only. Paths are kept without their query strings, and referrers as their domain.
+  - **Requests log:** shows client addresses to anyone signed in, read from the access logs on demand and never stored, without query strings.
   - **Access logs:** opened read-only through `/host`, never through a link that leads outside it. Over-long or malformed lines are skipped, and at most 200 hosts are counted a day.
   - **`CF-Connecting-IP`:** believed only from loopback, so nobody else can make up visitors with it.
   - **Measure now:** only reads (Docker's `/system/df` and an lstat walk of a site's folder) and never prunes. It runs one at a time, behind the same session and `Origin` checks as every other action ([v1.2 security review](docs/security-review-v1.2.md)).
@@ -287,7 +291,7 @@ To run exactly the Image you verified, pin it by digest in `compose.yaml` (`imag
 | A disc is missing from Disc space                       | Its mount point is not readable by Lookout's unprivileged user. See [Running as non-root](#security).                                                                                                                                                                                                 |
 | Network shows only `lo`, or no traffic                  | `network_mode: host` was removed; Lookout then sees its own Container's network.                                                                                                                                                                                                                      |
 | A Hosted Site says "Not checked"                        | It came from a Container label on a port that Container does not publish, or with `lookout.check: public` it points at a private or loopback address. A label may come from an Image's publisher, so Lookout only checks such URLs within bounds; list the URL in `LOOKOUT_SITES` to check it anyway. |
-| A Hosted Site is down in Lookout but works in a browser | Checks connect to the Host (`127.0.0.1`) on the URL's port. If nothing on the Host listens there (the site is served elsewhere), label its Container `lookout.check: public` or remove it from `LOOKOUT_SITES`.                                                                                       |
+| A Hosted Site is down in Lookout but works in a browser | Checks connect to the Host (`127.0.0.1`) on the URL's port. If nothing on the Host listens there (the site is served elsewhere), name it in a `lookout.url` label, which is then checked at its public address, label its Container `lookout.check: public` or remove it from `LOOKOUT_SITES`.        |
 | A Traefik site is missing from Websites                 | Its router rule has no `Host(...)` (for example `HostRegexp` or a path-only rule), or the Container has `traefik.enable=false`. `LOG_LEVEL=debug` logs each router that was skipped.                                                                                                                  |
 | "Too many failed attempts"                              | Five wrong passwords in 15 minutes from that address. Wait, or restart Lookout to reset it.                                                                                                                                                                                                           |
 | "Lookout does not answer to this host name"             | You reached Lookout by a name it does not know. Add the name to `LOOKOUT_HOSTNAMES`, or use its IP address.                                                                                                                                                                                           |

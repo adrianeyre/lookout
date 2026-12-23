@@ -170,6 +170,45 @@ export interface StatsOverview {
   docker: { latest: DockerDiskUsage | null; points: DockerDiskPoint[] };
 }
 
+/** Which requests a site's log lists: all of them, or only 4xx and 5xx responses. */
+export type SiteLogFilter = 'all' | 'errors';
+
+export function isSiteLogFilter(value: unknown): value is SiteLogFilter {
+  return value === 'all' || value === 'errors';
+}
+
+/** The most requests a site's log lists. */
+export const SITE_LOG_LIMIT = 200;
+
+/** One request in a site's log, read from the access logs when asked for and never stored. */
+export interface SiteLogEntry {
+  /** When it was handled, ms since the epoch. */
+  ts: number;
+  /** The visitor's address, or null if the log had none. */
+  ip: string | null;
+  method: string;
+  /** The path only: a query string can hold tokens, so it is left out. */
+  path: string;
+  /** Whether a query string was left out. */
+  query: boolean;
+  status: number;
+  durationMs: number | null;
+  userAgent: string | null;
+  bot: boolean;
+}
+
+/** GET /api/stats/sites/:id/log: a Hosted Site's latest requests, newest first. */
+export interface SiteLog {
+  source: TrafficSource;
+  entries: SiteLogEntry[];
+  /** The logs were too long to search to their start, so older requests may be missing. */
+  truncated: boolean;
+}
+
+export function siteLogPath(id: string, filter: SiteLogFilter): string {
+  return `/api/stats/sites/${encodeURIComponent(id)}/log?filter=${filter}`;
+}
+
 export const STATS_PATH = '/api/stats';
 /** "Measure now": sizes every site and Docker's disk usage. Read-only; nothing is pruned. */
 export const STATS_MEASURE_PATH = '/api/stats/measure';

@@ -76,6 +76,10 @@ _Avoid_: User (that is an account in an app), session, unique
 A successful `GET` of a Hosted Site, by a person, answered with HTML.
 _Avoid_: Hit, request (every request counts as one)
 
+**Requests Log**:
+A Hosted Site's latest requests, read from the reverse proxy's access logs when its Site Stats page asks, and never stored.
+_Avoid_: Access log (that is the proxy's file), Container logs, history
+
 **Site Size**:
 The disk and Docker space a Hosted Site takes: its Compose Project's volumes, Images and writable layers, or the folder it serves. It is measured once a day and on Measure now.
 _Avoid_: Footprint, usage

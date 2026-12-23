@@ -282,6 +282,7 @@ export class SiteMonitor {
             timeoutMs: this.#options.timeoutMs,
             slowMs: this.#options.slowMs,
             checkPublic: state.target.checkPublic,
+            publicFallback: mayFallBack(state.target),
             ...(this.#options.ca ? { ca: this.#options.ca } : {}),
             now: this.#options.now,
           })
@@ -358,6 +359,15 @@ export class SiteMonitor {
       for (const listener of this.#listeners) listener(snapshot);
     }, this.#options.debounceMs);
   }
+}
+
+/**
+ * Whether a site the Host does not serve may be checked through public DNS instead: only one a
+ * `lookout.url` label names, which could ask for public mode itself, so this reaches nothing
+ * new. A Traefik site is the Host's own to serve, and LOOKOUT_SITES are checked as configured.
+ */
+function mayFallBack(target: SiteTarget): boolean {
+  return !target.checkPublic && target.sources.includes('label') && !target.sources.includes('env');
 }
 
 function describe(target: SiteTarget) {

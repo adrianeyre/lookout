@@ -20,6 +20,7 @@ import {
   VOLUMES_PATH,
   VOLUME_NAME,
   actionRefusal,
+  isSiteLogFilter,
   isStatsRange,
   isContainerAction,
   isSecretField,
@@ -42,6 +43,7 @@ import {
   MIN_PASSWORD_LENGTH,
   type SecretValue,
   type SessionInfo,
+  type SiteLog,
   type SiteStats,
   type SoftwareSnapshot,
   type SitesSnapshot,
@@ -1144,6 +1146,24 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         return reply.code(404).send({ error: 'No such Hosted Site' } satisfies ApiError);
       }
       return result satisfies SiteStats;
+    },
+  );
+
+  // A Hosted Site's latest requests, read from the access logs. It takes an ID and a filter from
+  // a closed set, never a path, a host or text to search for.
+  app.get<{ Params: { id: string }; Querystring: { filter?: string } }>(
+    '/api/stats/sites/:id/log',
+    async (request, reply) => {
+      const { id } = request.params;
+      const filter = request.query.filter ?? 'all';
+      if (!isSiteLogFilter(filter)) {
+        return reply.code(400).send({ error: 'filter must be all or errors' } satisfies ApiError);
+      }
+      const result = SITE_ID.test(id) ? await stats.siteLog(id, filter) : null;
+      if (result === null) {
+        return reply.code(404).send({ error: 'No such Hosted Site' } satisfies ApiError);
+      }
+      return result satisfies SiteLog;
     },
   );
 

@@ -6,6 +6,8 @@ status: accepted
 
 From v1.1, [Lookout](https://github.com/adrianeyre/lookout) checks the **Hosted Sites** the Host serves (PRD §14). A check connects to the Host itself (`127.0.0.1`) on the URL's port, and sends the site's hostname as the HTTP `Host` header and the TLS SNI. It does not resolve the hostname through DNS. A self-hosted site behind a home router often can't be reached by its public name from inside the network (no hairpin NAT), or resolves differently inside it (split DNS); connecting to the Host avoids both and checks what the Host actually serves. A Container labelled `lookout.check: public` opts its Hosted Sites into checks through normal DNS and their public URL.
 
+**When the Host does not serve a site, its label's URL is checked publicly** (amended 23 December 2026). A site published by a tunnel that goes straight to its Container never passes through the Host's proxy, which refuses the TLS handshake for a name it does not know, so a live site showed as down. If a check at the Host is refused (the connection, or the handshake before any certificate), a Hosted Site named by a `lookout.url` label and not in `LOOKOUT_SITES` is checked once more through public DNS, under the same address rules as `lookout.check: public`. The label could have asked for that itself, so it reaches nothing new. The public result counts only if it reached a site, and the Websites page says it was used. A bad certificate, a timeout or a 5xx at the Host is the site failing, and never falls back.
+
 Because [ADR-0002](./0002-single-host-only.md) rules out a vantage point outside the Host, these checks cannot see DNS, port-forwarding or upstream network faults. They answer "is the Host serving this site?", not "can the world reach it?".
 
 Hosted Site checks are the first requests Lookout makes of its own, so they have guard-rails:
@@ -24,6 +26,6 @@ Hosted Site checks are the first requests Lookout makes of its own, so they have
 ## Consequences
 
 - Results live in memory only, like the Live Window ([ADR-0004](./0004-live-metrics-only.md)), and start empty after a restart. There are no alerts.
-- A Hosted Site served by another machine, or on a port nothing on the Host listens on, shows as down unless its Container is labelled `lookout.check: public` (a `LOOKOUT_SITES` entry has no Container, so it is always checked at the Host).
+- A Hosted Site served by another machine, or on a port nothing on the Host listens on, shows as down unless a `lookout.url` label names it (checked publicly instead, as above) or its Container is labelled `lookout.check: public` (a `LOOKOUT_SITES` entry has no Container, so it is always checked at the Host).
 - Checking from outside the Host, or following redirects, would supersede this ADR.
 - **What a label may still choose** (a `GET` with no body read, to its own Container's published ports or a public address) is accepted. It **stops being true** if a check ever reads a body or sends anything but a `GET`, and is revisited by the next pen-test round, on 25 February 2027 at the latest.

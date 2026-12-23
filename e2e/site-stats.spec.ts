@@ -46,6 +46,15 @@ test.describe('Site Stats', () => {
     }
     await expect(page.getByTestId('site-visitors')).toContainText('3 in last 90 days');
 
+    // The requests log: every request but never a query string, then only the errors.
+    const log = page.getByTestId('site-log').first();
+    await expect(log.getByTestId('site-log-row')).toHaveCount(8);
+    await expect(log).toContainText('/products');
+    await expect(log).not.toContainText('session=abc');
+    await log.getByRole('checkbox', { name: 'Errors only' }).check();
+    await expect(log.getByTestId('site-log-row')).toHaveCount(1);
+    await expect(log.getByTestId('site-log-row')).toContainText('198.51.100.4');
+
     await page.getByRole('link', { name: /All Websites/ }).click();
     await expect(page).toHaveURL(/\/websites$/);
     await expect(row(page, siteUrl(E2E_PORT))).toBeVisible();
