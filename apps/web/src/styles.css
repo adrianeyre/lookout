@@ -1138,6 +1138,25 @@ a.button {
 }
 
 /* Settings: the password */
+.alerts-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.alerts-form .field {
+  max-inline-size: 28rem;
+}
+
+.alerts-form .choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.alerts-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
 .password-form {
   display: grid;
   gap: var(--space-3);

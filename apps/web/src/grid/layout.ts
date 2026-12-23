@@ -312,9 +312,16 @@ export const PAGE_WIDGETS: Readonly<Record<GridPage, readonly WidgetSpec[]>> = {
       grows: 80,
     },
     {
+      id: 'settings.alerts',
+      title: 'Alerts',
+      initial: { x: 0, y: 16, w: 12, h: 20 },
+      min: { w: 4, h: 12 },
+      grows: 80,
+    },
+    {
       id: 'settings.password',
       title: 'Password',
-      initial: { x: 0, y: 16, w: 12, h: 16 },
+      initial: { x: 0, y: 36, w: 12, h: 16 },
       min: { w: 4, h: 12 },
       grows: 60,
     },

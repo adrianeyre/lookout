@@ -68,7 +68,7 @@ export const FAQS: readonly Faq[] = [
   {
     question: 'Does Lookout send alerts?',
     answer:
-      'No. Lookout is a dashboard: open it and see at a glance what needs attention. Flagged containers and sites are counted in the header on every page, but nothing is sent by email or chat.',
+      'Yes, by email, through an email-platform server you run. It emails when a container, website, certificate, disk, memory or Docker stays wrong, once for each problem and grouped, never every few minutes. Settings turns each kind on or off. Without one, flagged containers and sites are still counted in the header on every page.',
   },
   {
     question: 'Can Lookout monitor more than one server?',

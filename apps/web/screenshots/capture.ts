@@ -172,6 +172,8 @@ const VIEWS: View[] = [
     page: 'settings',
     prepare: async (page) => {
       await page.getByRole('heading', { name: 'Settings' }).waitFor();
+      await page.getByLabel('Email address').waitFor();
+      await page.getByLabel('Current password').waitFor();
     },
   },
 ];

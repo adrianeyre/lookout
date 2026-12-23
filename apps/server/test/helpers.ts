@@ -60,6 +60,8 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     nvmDir: '/home/test/.nvm',
     softwarePackages: [],
     softwareDirs: [],
+    email: null,
+    publicUrl: null,
     ...overrides,
   };
 }

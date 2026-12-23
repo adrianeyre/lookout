@@ -513,9 +513,9 @@
                   data-shot="settings-desktop"
                   sizes="(min-width: 48rem) 560px, 100vw"
                   loading="lazy"
-                  alt="Settings: System, Light and Dark modes, and six themes: Teal, Ocean, Violet, Rose, Forest and Slate."
+                  alt="Settings: System, Light and Dark modes, and six themes: Teal, Ocean, Violet, Rose, Forest and Slate, above the Alerts email address and choices."
                 />
-                <span class="shot__caption">Settings: modes and themes</span>
+                <span class="shot__caption">Settings: modes, themes and alerts</span>
               </a>
             </li>
             <li class="shots__phone">
@@ -878,6 +878,24 @@ echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" &gt;&gt; .env</code></pre>
                   <th scope="row"><code>LOOKOUT_TLS_CRITICAL_DAYS</code></th>
                   <td><code>7</code></td>
                   <td>Red within this many days. Must be lower than the warning days.</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>LOOKOUT_EMAIL_URL</code></th>
+                  <td>None</td>
+                  <td>
+                    The email-platform server that alerts are sent through. It must be https, unless
+                    it is on the same machine.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>LOOKOUT_EMAIL_API_KEY</code></th>
+                  <td>None</td>
+                  <td>An API key for that server. Choose the alerts and address in Settings.</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>LOOKOUT_URL</code></th>
+                  <td>None</td>
+                  <td>Lookout's own address, for the link in an alert.</td>
                 </tr>
                 <tr>
                   <th scope="row"><code>LOOKOUT_DOCKER_PROXY_PORT</code></th>

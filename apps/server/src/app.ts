@@ -4,6 +4,9 @@ import type { ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
+  ALERTS_PATH,
+  ALERTS_TEST_PATH,
+  ALERT_KINDS,
   CONTAINER_STATS_STREAM_PATH,
   DEFAULT_LOG_TAIL,
   FOLDER_DETAIL_PATH,
@@ -20,11 +23,15 @@ import {
   VOLUMES_PATH,
   VOLUME_NAME,
   actionRefusal,
+  isEmailAddress,
+  MAX_EMAIL_LENGTH,
   isSiteLogFilter,
   isStatsRange,
   isContainerAction,
   isSecretField,
   isSelf,
+  type AlertSettings,
+  type AlertsInfo,
   type ApiError,
   type ContainerAction,
   type ContainerActionResult,
@@ -52,6 +59,9 @@ import {
   type VolumesSnapshot,
 } from '@lookout/shared';
 import { isIP } from 'node:net';
+import { alertMailer, type SendAlert } from './alerts/mailer.ts';
+import { readAll } from './alerts/readings.ts';
+import { AlertService } from './alerts/service.ts';
 import { isAllowedOrigin } from './auth/origin.ts';
 import { hashPassword, verifyPassword } from './auth/password.ts';
 import { PasswordStore } from './auth/password-store.ts';
@@ -142,6 +152,10 @@ export interface AppOptions {
   siteStatsPollMs?: number;
   /** How long after start the first size measurement runs, when today has none (default 60 s). */
   measureDelayMs?: number;
+  /** Sends an Alert; replaced in unit tests. Defaults to config.email's server, if any. */
+  sendAlert?: SendAlert;
+  /** How often Alerts look for problems (default 30 s). */
+  alertCheckMs?: number;
 }
 
 /** Most log lines sent in one event; a busier log is sent in several. */
@@ -405,9 +419,29 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       ? { firstMeasureDelayMs: options.measureDelayMs }
       : {}),
   });
+  // Alerts (ADR-0018): emails about problems that last, for what Settings turned on.
+  const thresholds = { warnPercent: config.warnPercent, criticalPercent: config.criticalPercent };
+  const alerts = await AlertService.open({
+    dataDir: config.dataDir,
+    send: options.sendAlert ?? (config.email ? alertMailer(config.email) : null),
+    read: () =>
+      readAll({
+        now: now(),
+        thresholds,
+        sample: sampler.latest,
+        points: sampler.window.points(),
+        containers: store.snapshot,
+        sites: siteMonitor.snapshot,
+      }),
+    hostName: () => sampler.latest?.overview.hostname ?? 'Host',
+    dashboardUrl: config.publicUrl,
+    log: app.log,
+    now,
+    ...(options.alertCheckMs !== undefined ? { checkMs: options.alertCheckMs } : {}),
+  });
   const logFlushMs = options.logFlushMs ?? 50;
   const settings: LiveEvents['settings'] = {
-    thresholds: { warnPercent: config.warnPercent, criticalPercent: config.criticalPercent },
+    thresholds,
     sampleIntervalMs: config.sampleIntervalMs,
     liveWindowMinutes: config.liveWindowMinutes,
   };
@@ -603,6 +637,77 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         .send();
     },
   );
+
+  // Alerts, chosen in Settings (ADR-0018). The email server and its key are operator config: the
+  // browser learns only whether they are set.
+  app.get(ALERTS_PATH, async (): Promise<AlertsInfo> => alerts.info);
+
+  app.post<{ Body: unknown }>(
+    ALERTS_PATH,
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['email', 'kinds'],
+          additionalProperties: false,
+          properties: {
+            email: { type: 'string', maxLength: MAX_EMAIL_LENGTH },
+            kinds: {
+              type: 'object',
+              required: [...ALERT_KINDS],
+              additionalProperties: false,
+              properties: Object.fromEntries(
+                ALERT_KINDS.map((kind) => [kind, { type: 'boolean' }]),
+              ),
+            },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const settings = request.body as AlertSettings;
+      if (!alerts.info.saveable) {
+        return reply.code(409).send({
+          error: 'Set LOOKOUT_DATA_DIR (and give it a volume) to choose Alerts here.',
+        } satisfies ApiError);
+      }
+      if (settings.email !== '' && !isEmailAddress(settings.email)) {
+        return reply
+          .code(400)
+          .send({ error: 'Enter one email address, such as you@example.com' } satisfies ApiError);
+      }
+      try {
+        await alerts.save(settings);
+      } catch (error) {
+        request.log.error({ err: error }, 'Could not save the Alert settings');
+        return reply
+          .code(500)
+          .send({ error: 'The Alert settings could not be saved' } satisfies ApiError);
+      }
+      request.log.info({ on: settings.email !== '' }, 'Alert settings changed');
+      return alerts.info satisfies AlertsInfo;
+    },
+  );
+
+  // "Send a test email". It takes nothing: it goes to the saved address only, now and then.
+  app.post(ALERTS_TEST_PATH, async (_request, reply) => {
+    const outcome = await alerts.sendTest();
+    switch (outcome.result) {
+      case 'no-address':
+        return reply
+          .code(409)
+          .send({ error: 'Set up the email server and save an address first' } satisfies ApiError);
+      case 'limited':
+        return reply
+          .code(429)
+          .header('retry-after', String(Math.ceil(outcome.retryAfterMs / 1000)))
+          .send({ error: 'A test email was sent moments ago' } satisfies ApiError);
+      case 'failed':
+        return reply.code(502).send({ error: outcome.error } satisfies ApiError);
+      case 'sent':
+        return alerts.info satisfies AlertsInfo;
+    }
+  });
 
   app.get('/api/docker/status', async (): Promise<DockerStatus> => ({
     available: await docker.ping(),
@@ -1223,6 +1328,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     app.addHook('onReady', async () => stats.start());
   }
   app.addHook('onClose', async () => stats.stop());
+  app.addHook('onReady', async () => alerts.start());
+  app.addHook('onClose', async () => alerts.stop());
 
   return app;
 }

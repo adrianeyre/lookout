@@ -1,4 +1,12 @@
-import type { ApiError, PasswordChange, SessionInfo } from '@lookout/shared';
+import {
+  ALERTS_PATH,
+  ALERTS_TEST_PATH,
+  type AlertSettings,
+  type AlertsInfo,
+  type ApiError,
+  type PasswordChange,
+  type SessionInfo,
+} from '@lookout/shared';
 
 export type LoginResult = { ok: true } | { ok: false; message: string };
 
@@ -123,3 +131,9 @@ export async function changePassword(change: PasswordChange): Promise<LoginResul
     return { ok: false, message: 'Lookout cannot be reached. Check your connection.' };
   }
 }
+
+/** Alerts as Settings shows them (ADR-0018). */
+export const getAlerts = () => getJson<AlertsInfo>(ALERTS_PATH);
+export const saveAlerts = (settings: AlertSettings) => postJson<AlertsInfo>(ALERTS_PATH, settings);
+/** Sends a test email to the saved address. */
+export const testAlerts = () => postJson<AlertsInfo>(ALERTS_TEST_PATH);

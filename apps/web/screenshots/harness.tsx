@@ -21,6 +21,7 @@ import { SoftwarePage } from '../src/pages/SoftwarePage.tsx';
 import { WebsitesPage } from '../src/pages/WebsitesPage.tsx';
 import '../src/styles.css';
 import {
+  ALERTS,
   DETAIL,
   DETAIL_ID,
   FOLDERS,
@@ -94,6 +95,8 @@ window.fetch = async (input) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
   if (url === `/api/containers/${DETAIL_ID}`) return json(DETAIL);
+  if (url === '/api/alerts') return json(ALERTS);
+  if (url === '/api/session') return json({ authenticated: true, passwordChangeable: true });
   if (url === '/api/stats') return json(STATS_OVERVIEW);
   if (url === '/api/volumes') return json(VOLUMES);
   if (url === '/api/images') return json(IMAGES);

@@ -60,10 +60,15 @@ services:
       LOOKOUT_SOFTWARE: ${LOOKOUT_SOFTWARE:-}
       # Folders holding software unpacked as <name>-<version>, such as a Blender download.
       LOOKOUT_SOFTWARE_DIRS: ${LOOKOUT_SOFTWARE_DIRS:-}
-      # Where a password changed in Settings (as a hash only) and Site Stats are kept.
+      # Alerts by email: an email-platform server and an API key for it, and Lookout's own
+      # address for the link in each email. Settings chooses the address and which to send.
+      LOOKOUT_EMAIL_URL: ${LOOKOUT_EMAIL_URL:-}
+      LOOKOUT_EMAIL_API_KEY: ${LOOKOUT_EMAIL_API_KEY:-}
+      LOOKOUT_URL: ${LOOKOUT_URL:-}
+      # Where a password changed in Settings (as a hash only), Alerts and Site Stats are kept.
       LOOKOUT_DATA_DIR: /data
     volumes:
-      # Lookout's only writable place: the password chosen in Settings and Site Stats' totals.
+      # Lookout's only writable place: what Settings chose, Alerts sent and Site Stats' totals.
       - lookout-data:/data
       - /var/run/docker.sock:/var/run/docker.sock
       # The Host's root filesystem, read-only, so Host Metrics describe the Host (ADR-0003).

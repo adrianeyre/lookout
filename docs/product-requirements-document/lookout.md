@@ -28,7 +28,7 @@ These are deliberately out of scope. Each one should get its own ADR if it is ev
 | Monitoring more than one Host (agents/hub) | [ADR-0002](../architectural-decision-record/0002-single-host-only.md) |
 | Stored metric history / long-term charts | [ADR-0004](../architectural-decision-record/0004-live-metrics-only.md) |
 | Browser shell (`docker exec`), pulling/updating Images | [ADR-0005](../architectural-decision-record/0005-container-actions-without-shell.md) |
-| Alerts/notifications (email, ntfy, Discord…) | Dashboard only in v1 and v1.1, including for Hosted Sites; revisit later |
+| Alerts/notifications (email, ntfy, Discord…) | Dashboard only in v1 and v1.1, including for Hosted Sites. Email Alerts were added later: [ADR-0018](../architectural-decision-record/0018-alerts-by-email.md) |
 | Multiple users / roles | [ADR-0008](../architectural-decision-record/0008-single-password-private-network.md) |
 | CPU/drive temperatures | Sensor support varies too much between machines |
 | Top processes | Would need the host's PID namespace, which widens the attack surface |
@@ -254,7 +254,7 @@ A public, static website about Lookout, built from `site/` in the [lookout repo]
 
 ## 13. Future ideas
 
-These are not committed to: alerts/notifications, the Image list and pruning, metric history (SQLite), temperatures, top processes, a browser shell, multi-Host support, Compose-project-level actions.
+These are not committed to: Alerts by anything but email, the Image list and pruning, metric history (SQLite), temperatures, top processes, a browser shell, multi-Host support, Compose-project-level actions.
 
 ## 14. v1.1: Websites (Hosted Sites)
 
@@ -283,7 +283,7 @@ The operator wants to see which websites the Host serves and whether they are up
 - **SITE-9 Flagged Hosted Sites:** a Hosted Site that is down, or whose TLS certificate is at red, is a **Flagged Hosted Site**. Flagged Hosted Sites are highlighted (an icon and words, not colour alone) and sorted first. The list can be filtered by text (URL or Container name), by up/slow/down, and by "Flagged only", matching the Containers page filters (FR-18).
 - **SITE-10 Containers:** a Hosted Site from a label or from discovery links to its Container's detail view and shows that Container's state, health and Flagged state beside it. The Container detail view lists the Hosted Sites it serves.
 - **SITE-11 Header summary:** when there are Hosted Sites, the header summary (FR-2) gains `Sites: 6 up · 1 down`, with the down count highlighted when it is above zero. It still fits at 360px.
-- **SITE-12 Not in v1.1:** alerts and notifications, stored history, checks from outside the Host (ADR-0002), and adding or checking a URL from the UI or the API.
+- **SITE-12 Not in v1.1:** alerts and notifications (added later, [ADR-0018](../architectural-decision-record/0018-alerts-by-email.md)), stored history, checks from outside the Host (ADR-0002), and adding or checking a URL from the UI or the API.
 
 ### 14.2 Non-functional
 
