@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.13.0](https://github.com/adrianeyre/lookout/compare/v1.12.0...v1.13.0) (2026-12-26)
+
+### Features
+
+* red box around unused Containers, Images and volumes on the Docker page ([864eb75](https://github.com/adrianeyre/lookout/commit/864eb750f14714244ac176df224449cd8b07c6d8))
+
 ## [1.12.0](https://github.com/adrianeyre/lookout/compare/v1.11.0...v1.12.0) (2026-12-23)
 
 ### Features
