@@ -54,6 +54,11 @@ export function groupByProject(containers: ContainerSummary[]): ContainerGroup[]
     }));
 }
 
+/** Stopped or never started, so nothing is using it: outlined on the Docker page. */
+export function isNotRunning({ state }: Pick<ContainerSummary, 'state'>): boolean {
+  return state === 'exited' || state === 'created' || state === 'dead';
+}
+
 /** "Up 3h 5m", "Exited (1) 12m ago", "Restarting", "Created", per FR-16. */
 export function statusText(container: ContainerSummary, now: number): string {
   switch (container.state) {

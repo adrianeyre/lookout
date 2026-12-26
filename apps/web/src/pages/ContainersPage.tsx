@@ -12,6 +12,7 @@ import {
   NO_FILTERS,
   filterContainers,
   groupByProject,
+  isNotRunning,
   publishedPorts,
   statusText,
   type ContainerFilters,
@@ -50,10 +51,11 @@ function ContainerRow({
   volumes: VolumesState;
 }) {
   const flagged = isFlagged(container);
+  const unused = isNotRunning(container);
   const ports = publishedPorts(container.ports);
   return (
     <li
-      className={`row${flagged ? ' row--flagged' : ''}`}
+      className={`row${flagged ? ' row--flagged' : ''}${unused ? ' unused' : ''}`}
       data-testid="container-row"
       data-name={container.name}
       data-flagged={flagged}

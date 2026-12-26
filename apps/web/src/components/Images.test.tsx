@@ -88,6 +88,12 @@ describe('ImagesCard', () => {
     expect(unused!.textContent).toBe('Not in use');
   });
 
+  it('outlines only the Images no Container uses', () => {
+    render(<ImagesCard state={ok()} now={NOW} />);
+    const rows = screen.getAllByTestId('image-row');
+    expect(rows.map((row) => row.classList.contains('unused'))).toEqual([false, false, true]);
+  });
+
   it('offers Delete only for an Image no Container uses', () => {
     render(<ImagesCard state={ok()} now={NOW} />);
     const rows = screen.getAllByTestId('image-row');
