@@ -134,7 +134,7 @@ export function UnusedVolumesCard({
             {unused.map((volume) => (
               <li
                 key={volume.name}
-                className="row volume-row"
+                className="row volume-row unused"
                 data-testid="unused-volume"
                 data-name={volume.name}
               >

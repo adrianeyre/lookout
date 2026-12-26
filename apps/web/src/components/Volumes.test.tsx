@@ -83,6 +83,7 @@ describe('UnusedVolumesCard', () => {
     render(<UnusedVolumesCard state={ok()} refresh={() => undefined} />);
     const rows = screen.getAllByTestId('unused-volume');
     expect(rows.map((row) => row.getAttribute('data-name'))).toEqual(['old_cache', 'stray']);
+    expect(rows.every((row) => row.classList.contains('unused'))).toBe(true);
     expect(rows[0]!.textContent).toContain('Compose Project old');
     expect(rows[0]!.textContent).toContain('created 20 Nov 2026');
     expect(screen.getByTestId('volumes-unused-count').textContent).toContain('2 volumes');

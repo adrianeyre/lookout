@@ -1300,6 +1300,16 @@ a.button {
   background: var(--color-critical-bg);
 }
 
+/* Something on the Docker page nothing is using: a Container that is not running, or an Image or
+   volume no Container uses. A red box around the whole of it; its state, Delete button or the
+   Widget's title says the same in words. An outline, so it takes no room and shows in
+   forced-colours mode; inset, so .rows does not clip it. */
+.unused {
+  outline: 2px solid var(--color-critical);
+  outline-offset: -4px;
+  border-radius: var(--radius);
+}
+
 .row__main {
   display: grid;
   min-inline-size: 0;
@@ -2529,7 +2539,7 @@ code {
 
 .images-table th,
 .images-table td {
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-2);
   border-block-start: 1px solid var(--color-border);
   overflow-wrap: anywhere;
   text-align: start;
@@ -2544,7 +2554,6 @@ code {
 
 .images-table th:last-child,
 .images-table td:last-child {
-  padding-inline-end: 0;
   text-align: end;
   white-space: nowrap;
 }
@@ -2618,7 +2627,7 @@ code {
   }
 
   .images-table tr {
-    padding-block: var(--space-2);
+    padding: var(--space-3);
     border-block-start: 1px solid var(--color-border);
   }
 

@@ -48,6 +48,7 @@ function ImageRow({
   const label = imageConfirmName(image);
   return (
     <tr
+      className={image.usedBy.length === 0 ? 'unused' : undefined}
       data-testid="image-row"
       data-id={image.id}
       data-in-use={image.usedBy.length > 0 ? 'true' : 'false'}

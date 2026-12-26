@@ -130,6 +130,15 @@ describe('ContainerList', () => {
     expect(within(row('cache')).getByTestId('container-state').textContent).toBe('paused');
   });
 
+  it('outlines only the Containers that are not running', () => {
+    renderList();
+    const outlined = screen
+      .getAllByTestId('container-row')
+      .filter((el) => el.classList.contains('unused'))
+      .map((el) => el.dataset.name);
+    expect(outlined.sort()).toEqual(['backup', 'fresh', 'migrate']);
+  });
+
   it('marks Flagged Containers with an icon and a reason', () => {
     renderList();
     const flagged = screen
