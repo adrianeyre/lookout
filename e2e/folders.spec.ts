@@ -46,6 +46,8 @@ test('a disc on the Host page opens its folders, and a subfolder opens in turn',
   await page.getByTestId('disk-card').getByTestId('disk-folders-link').first().click();
   await expect(page).toHaveURL(/\/folders\?path=%2F&top=%2F$/);
   await expect(page.getByTestId('folders-page-title')).toHaveText('Disc folders: /');
+  // The list arrives after the title; allTextContents does not wait for it.
+  await expect(page.getByTestId('subfolder-name').first()).toBeVisible();
   const names = await page.getByTestId('subfolder-name').allTextContents();
   expect(names).toContain('srv/');
   expect(names).not.toContain('proc/');
