@@ -28,7 +28,7 @@ published beside it on the site (`/fonts/Inter-OFL.txt`, `/fonts/JetBrainsMono-O
 
 | Typeface                                | Source                                                                                                           | Licence                                                                      |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Inter (variable, Latin subset)          | [rsms/inter](https://github.com/rsms/inter), via `@fontsource-variable/inter`                                    | SIL Open Font License 1.1. Copyright 2016 The Inter Project Authors          |
+| Inter (variable, Latin subset)          | [rsms/inter](https://github.com/rsms/inter), via `@fontsource-variable/inter`                                    | SIL Open Font License 1.1. Copyright 2020 The Inter Project Authors          |
 | JetBrains Mono (variable, Latin subset) | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono), via `@fontsource-variable/jetbrains-mono` | SIL Open Font License 1.1. Copyright 2020 The JetBrains Mono Project Authors |
 
 ## Stageshow kit (Project Website)
