@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.14.0](https://github.com/adrianeyre/lookout/compare/v1.13.0...v1.14.0) (2026-12-27)
+
+### Features
+
+* Services page that lists, stops, starts and restarts Host Services ([4a321d6](https://github.com/adrianeyre/lookout/commit/4a321d6976ca473a896e03b2093c8024dbfa5ae5))
+
 ## [1.13.0](https://github.com/adrianeyre/lookout/compare/v1.12.0...v1.13.0) (2026-12-26)
 
 ### Features
