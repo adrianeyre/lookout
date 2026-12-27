@@ -11,6 +11,7 @@ import {
   DEFAULT_LOG_TAIL,
   FOLDER_DETAIL_PATH,
   FOLDER_SCAN_PATH,
+  HOST_SERVICES_PATH,
   IMAGES_PATH,
   IMAGE_ID_HEX,
   MEMORY_DETAIL_PATH,
@@ -28,6 +29,8 @@ import {
   isSiteLogFilter,
   isStatsRange,
   isContainerAction,
+  isHostServiceAction,
+  isHostServiceName,
   isSecretField,
   isSelf,
   type AlertSettings,
@@ -41,6 +44,8 @@ import {
   type DockerStatus,
   type EnvValue,
   type FolderScan,
+  type HostServiceActionResult,
+  type HostServicesSnapshot,
   type MemoryDetail,
   type HostedSite,
   type LiveEvents,
@@ -84,6 +89,8 @@ import { ContainerStore } from './docker/store.ts';
 import { ImageService } from './docker/images.ts';
 import { VolumeService } from './docker/volumes.ts';
 import { HostRoot } from './host-root.ts';
+import { SocketHelperClient, type HelperClient } from './host-services/helper-client.ts';
+import { HostServices, type HostServiceOutcome } from './host-services/service.ts';
 import { FolderScanner } from './folders/scan.ts';
 import { MemoryDetailReader } from './metrics/processes.ts';
 import type { BlockUnitProbe } from './metrics/block-size.ts';
@@ -156,6 +163,8 @@ export interface AppOptions {
   sendAlert?: SendAlert;
   /** How often Alerts look for problems (default 30 s). */
   alertCheckMs?: number;
+  /** The Host Services helper; replaced in unit tests. Defaults to config.hostServicesSocket's. */
+  hostServicesHelper?: HelperClient;
 }
 
 /** Most log lines sent in one event; a busier log is sent in several. */
@@ -195,6 +204,20 @@ export function dockerErrorMessage(error: unknown): string {
   }
   return DOCKER_ACTION_FAILED;
 }
+
+/** What each way a Host Service Action can fail answers with. */
+const HOST_SERVICE_STATUS: Record<Exclude<HostServiceOutcome['result'], 'done'>, number> = {
+  off: 409,
+  unknown: 404,
+  protected: 403,
+  busy: 409,
+  state: 409,
+  failed: 502,
+  'bad-request': 502,
+  timeout: 504,
+  unreachable: 503,
+  unavailable: 503,
+};
 
 /** The security headers on every response, streams included (v1 security review, #88). */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -269,6 +292,7 @@ const PAGES = [
   '/containers/:id',
   '/websites',
   '/websites/:id',
+  '/services',
   '/software',
   '/settings',
 ];
@@ -400,6 +424,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     nvmDir: config.nvmDir,
     packages: config.softwarePackages,
     dirs: config.softwareDirs,
+    now,
+  });
+  // The programs systemd runs on the Host (PRD §15): read when the Services page asks.
+  const helper =
+    options.hostServicesHelper ??
+    (config.hostServicesSocket ? new SocketHelperClient(config.hostServicesSocket) : null);
+  const hostServices = await HostServices.open({
+    hostRoot,
+    helper,
+    dataDir: config.dataDir,
+    log: app.log,
     now,
   });
   const volumes = new VolumeService(docker, app.log, now);
@@ -1075,6 +1110,37 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   // "Refresh": reads the Host again, skipping the cache. It takes nothing, and only ever reads
   // the files the Software page names. The Origin check above makes it CSRF-safe.
   app.post(`${SOFTWARE_PATH}/refresh`, async (): Promise<SoftwareSnapshot> => software.refresh());
+
+  app.get(HOST_SERVICES_PATH, async (): Promise<HostServicesSnapshot> => hostServices.snapshot());
+
+  // Host Service Actions (ADR-0019). Lookout itself cannot change a Host Service: it asks the
+  // helper, which decides what is protected. The Origin check above makes it CSRF-safe.
+  app.post<{ Params: { name: string; action: string } }>(
+    `${HOST_SERVICES_PATH}/:name/:action`,
+    async (request, reply) => {
+      const { name, action } = request.params;
+      if (!isHostServiceAction(action)) {
+        return reply.code(404).send({ error: 'No such Host Service Action' } satisfies ApiError);
+      }
+      if (!isHostServiceName(name)) {
+        return reply.code(404).send({ error: 'No such Host Service' } satisfies ApiError);
+      }
+      const outcome = await hostServices.act(action, name);
+      const fields = { hostService: name, action, result: outcome.result };
+      if (outcome.result !== 'done') {
+        request.log.warn({ ...fields, reason: outcome.error }, 'Host Service Action failed');
+        return reply
+          .code(HOST_SERVICE_STATUS[outcome.result])
+          .send({ error: outcome.error } satisfies ApiError);
+      }
+      request.log.info(fields, 'Host Service Action');
+      return {
+        action,
+        name: outcome.name,
+        snapshot: outcome.snapshot,
+      } satisfies HostServiceActionResult;
+    },
+  );
 
   app.get('/api/folders', async (): Promise<FolderScan> => folderScanner.snapshot);
 

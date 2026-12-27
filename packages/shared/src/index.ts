@@ -195,3 +195,18 @@ export {
   type AlertsInfo,
   type ProblemKind,
 } from './alerts.ts';
+export {
+  HOST_SERVICES_PATH,
+  HOST_SERVICE_ACTIONS,
+  compareHostServices,
+  hostServiceActionPath,
+  hostServiceActionsOffered,
+  isHostServiceAction,
+  isHostServiceName,
+  type HostService,
+  type HostServiceAction,
+  type HostServiceActionResult,
+  type HostServiceState,
+  type HostServicesHelper,
+  type HostServicesSnapshot,
+} from './host-services.ts';

@@ -79,6 +79,11 @@ export interface Config {
   email: EmailConfig | null;
   /** LOOKOUT_URL: Lookout's own address, for the "Open Lookout" link in an Alert. */
   publicUrl: string | null;
+  /**
+   * LOOKOUT_HOST_SERVICES_SOCKET: the Host Services helper's Unix socket (ADR-0019), set by
+   * compose.host-services.yaml. Null: Host Services are listed but never changed.
+   */
+  hostServicesSocket: string | null;
 }
 
 /** An email-platform server and an API key for it. */
@@ -258,6 +263,13 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     problems,
   );
 
+  const hostServicesSocket = read('LOOKOUT_HOST_SERVICES_SOCKET') ?? null;
+  if (hostServicesSocket !== null && !hostServicesSocket.startsWith('/')) {
+    problems.push(
+      `LOOKOUT_HOST_SERVICES_SOCKET must be an absolute path (got "${hostServicesSocket}")`,
+    );
+  }
+
   // Never echo secret values in error messages.
   const passwordHash = read('LOOKOUT_PASSWORD_HASH');
   if (passwordHash === undefined) {
@@ -325,6 +337,7 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     softwareDirs,
     email,
     publicUrl,
+    hostServicesSocket,
   };
 }
 

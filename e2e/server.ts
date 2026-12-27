@@ -49,6 +49,8 @@ export function serverEnv(port: number): Record<string, string> {
     // Site Stats: the seeded Caddy access log (e2e-main.ts) and a data directory.
     LOOKOUT_ACCESS_LOGS: path.join(hostRootFor(port), 'var/log/caddy/*.log'),
     LOOKOUT_DATA_DIR: dataDirFor(port),
+    // The Host Services helper, run by the test server against a made-up systemd.
+    LOOKOUT_HOST_SERVICES_SOCKET: path.join(repoRoot, 'e2e', '.tmp', `helper-${port}.sock`),
   };
 }
 
@@ -124,6 +126,17 @@ export async function dockerControl(port: number, path: string, body: unknown = 
     body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`${path} failed: ${response.status}`);
+}
+
+/** Puts the made-up systemd's Host Services back as they were. */
+export async function resetHostServices(port: number): Promise<void> {
+  const base = `http://127.0.0.1:${port}`;
+  const response = await fetch(`${base}/__e2e/host-services/reset`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base },
+    body: '{}',
+  });
+  if (!response.ok) throw new Error(`host services reset failed: ${response.status}`);
 }
 
 /** Makes a fake Hosted Site answer 200, 503, slowly, or refuse connections. */

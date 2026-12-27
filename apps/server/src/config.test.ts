@@ -38,6 +38,7 @@ describe('loadConfig', () => {
       nvmDir: '/home/adrian/.nvm',
       softwarePackages: [],
       softwareDirs: [],
+      hostServicesSocket: null,
     });
   });
 
@@ -49,6 +50,16 @@ describe('loadConfig', () => {
     });
     expect(config.nvmDir).toBe('/opt/nvm');
     expect(config.softwarePackages).toEqual(['nginx', 'curl']);
+  });
+
+  it("reads the Host Services helper's socket, which must be an absolute path (ADR-0019)", () => {
+    const path = '/run/lookout-host-services/helper.sock';
+    expect(loadConfig({ ...base, LOOKOUT_HOST_SERVICES_SOCKET: path }).hostServicesSocket).toBe(
+      path,
+    );
+    expect(() => loadConfig({ ...base, LOOKOUT_HOST_SERVICES_SOCKET: 'helper.sock' })).toThrow(
+      /LOOKOUT_HOST_SERVICES_SOCKET must be an absolute path/,
+    );
   });
 
   it('reads the folders of unpacked software for the Software page', () => {

@@ -10,6 +10,8 @@ import type {
   ContainerStats,
   ContainerSummary,
   HostSample,
+  HostService,
+  HostServicesSnapshot,
   ImagesSnapshot,
   LiveSettings,
   LiveWindowSnapshot,
@@ -952,4 +954,64 @@ export const ALERTS: AlertsInfo = {
   settings: { ...defaultAlertSettings(), email: 'you@example.com' },
   lastSentAt: NOW - 3 * DAY,
   lastError: null,
+};
+
+const hostService = (
+  name: string,
+  description: string,
+  extra: Partial<HostService> = {},
+): HostService => ({
+  name: `${name}.service`,
+  description,
+  state: 'running',
+  startedAt: NOW - 12 * DAY - 5 * HOUR,
+  memoryBytes: 24 * MiB,
+  cpuPercent: 0.1,
+  sockets: [],
+  alsoStops: [],
+  alsoRestarts: [],
+  protected: false,
+  refused: {},
+  ...extra,
+});
+
+const down = { startedAt: null, memoryBytes: null, cpuPercent: null };
+const isProtected = (why: string): Partial<HostService> => {
+  const reason = `Protected: ${why}.`;
+  return { protected: true, refused: { start: reason, stop: reason, restart: reason } };
+};
+
+/** The Services page (#54): made-up programs, but for the ssh every Protected list has. */
+export const HOST_SERVICES: HostServicesSnapshot = {
+  unavailable: null,
+  helper: 'ok',
+  readAt: NOW,
+  services: [
+    hostService('tide-tables', 'Fetch this week’s tide tables', { ...down, state: 'failed' }),
+    hostService('beacon', 'Lamp timer', { memoryBytes: 18 * MiB, cpuPercent: 0.4 }),
+    hostService('chart-printer', 'Print queue for the chart room', {
+      memoryBytes: 41 * MiB,
+      sockets: ['chart-printer.socket'],
+      alsoStops: ['chart-printer-web.service'],
+      alsoRestarts: ['chart-printer-web.service'],
+    }),
+    hostService('chart-printer-web', 'Web page for the print queue', { memoryBytes: 63 * MiB }),
+    hostService('foghorn', 'Sounds the horn when the fog sensor says so', {
+      ...down,
+      state: 'stopped',
+    }),
+    hostService('logbook', 'Logbook sync', {
+      memoryBytes: 212 * MiB,
+      cpuPercent: 3.2,
+      startedAt: NOW - 3 * HOUR,
+    }),
+    hostService('ssh', 'OpenBSD Secure Shell server', {
+      memoryBytes: 9 * MiB,
+      ...isProtected('it is a way back in to the Host'),
+    }),
+    hostService('weather-station', 'Reads the weather mast', {
+      memoryBytes: 87 * MiB,
+      cpuPercent: 1.1,
+    }),
+  ],
 };

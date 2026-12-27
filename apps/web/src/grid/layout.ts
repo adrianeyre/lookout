@@ -48,7 +48,8 @@ export interface WidgetPlacement extends Cell {
 }
 
 /** The dashboard's pages that have a Grid. */
-export type GridPage = 'host' | 'containers' | 'container' | 'websites' | 'site' | 'settings';
+export type GridPage =
+  'host' | 'containers' | 'container' | 'services' | 'websites' | 'site' | 'settings';
 
 export interface WidgetSpec {
   /** Unique across every page, such as "host.cpu". */
@@ -206,6 +207,15 @@ export const PAGE_WIDGETS: Readonly<Record<GridPage, readonly WidgetSpec[]>> = {
       initial: { x: 0, y: 33, w: 12, h: 33 },
       min: { w: 6, h: 20 },
       grows: 80,
+    },
+  ],
+  services: [
+    {
+      id: 'services.list',
+      title: 'Host Service list',
+      initial: { x: 0, y: 0, w: 12, h: 48 },
+      min: { w: 6, h: 12 },
+      grows: LONG,
     },
   ],
   websites: [

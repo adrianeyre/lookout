@@ -1,0 +1,76 @@
+# Optional: Stop, Start and Restart on the Services page (ADR-0019). It adds a helper that asks
+# the Host's systemd over D-Bus. Without it the page lists Host Services and changes nothing.
+# Give this file last:
+#
+#   docker compose -f compose.yaml -f compose.host-services.yaml up -d
+#   docker compose -f compose.yaml -f compose.socket-proxy.yaml -f compose.host-services.yaml up -d
+#
+# The helper has root-equivalent access to the Host: whoever can use its socket can stop, start
+# and restart Host Services. It takes two requests only, to list Host Services and to stop, start
+# or restart one, and it refuses Protected Host Services itself, whatever Lookout asks. Lookout
+# gets that socket and nothing else: no D-Bus, no new user, group or capability. Needs a Host with
+# systemd and cgroup v2, and Docker Compose 2.24 or later.
+services:
+  host-services-helper:
+    # The same Image as Lookout, which must be 1.14 or later. Change both versions together.
+    image: ghcr.io/adrianeyre/lookout:1.14
+    container_name: lookout-host-services
+    restart: unless-stopped
+    command: ['node', 'apps/server/dist/host-services-helper.js']
+    # No network at all: Lookout reaches it through the socket in host-services-socket.
+    network_mode: none
+    # systemd takes orders from root only, so it is root here but with no capabilities. The group
+    # is Lookout's (65532), so Lookout may open the helper's socket.
+    user: '0:65532'
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default AppArmor profile (Ubuntu, Debian) blocks D-Bus, the only thing this
+      # Container is for. It is lifted here only; Lookout keeps the default profile.
+      - apparmor=unconfined
+    mem_limit: 128m
+    labels:
+      # Lookout refuses to stop, restart or remove the helper from its Containers page.
+      lookout.self: 'true'
+    environment:
+      LOOKOUT_HOST_SERVICES_SOCKET: /run/lookout-host-services/helper.sock
+      # More Host Services that Lookout must never change, comma-separated, e.g. nginx,backup@*.
+      # They add to the built-in list, which nothing can shorten.
+      LOOKOUT_PROTECTED_SERVICES: ${LOOKOUT_PROTECTED_SERVICES:-}
+    healthcheck:
+      test: ['CMD', 'node', 'apps/server/dist/host-services-helper.js', '--check']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    volumes:
+      # The Host's D-Bus socket and nothing else of the Host's: no root filesystem, no Docker.
+      - type: bind
+        source: /run/dbus/system_bus_socket
+        target: /run/dbus/system_bus_socket
+        bind:
+          # On a Host without D-Bus, fail rather than create a folder in its place.
+          create_host_path: false
+      - host-services-socket:/run/lookout-host-services
+
+  lookout:
+    # The first version with the Services page. This wins over the version in compose.yaml.
+    image: ghcr.io/adrianeyre/lookout:1.14
+    depends_on:
+      - host-services-helper
+    environment:
+      LOOKOUT_HOST_SERVICES_SOCKET: /run/lookout-host-services/helper.sock
+    volumes:
+      - host-services-socket:/run/lookout-host-services
+
+volumes:
+  # The helper's socket lives here, in memory. Only root and group 65532 (Lookout) may enter it,
+  # so no other Host user reaches the socket.
+  host-services-socket:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=0,gid=65532,mode=0750,size=64k

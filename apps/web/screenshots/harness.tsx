@@ -3,7 +3,7 @@
  * screenshots (PRD WEB-6). There is no server behind it: the live stream, the page-scoped
  * streams and the API are all answered here, so it cannot show a real Host or Container.
  *
- * Open /screenshots/index.html?page=host|folders|memory|containers|detail|websites|site|software|settings under Vite (`pnpm screenshots`
+ * Open /screenshots/index.html?page=host|folders|memory|containers|detail|websites|site|software|services|settings under Vite (`pnpm screenshots`
  * does this).
  */
 import { StrictMode, useState } from 'react';
@@ -15,6 +15,7 @@ import { ContainersPage } from '../src/pages/ContainersPage.tsx';
 import { FoldersPage } from '../src/pages/FoldersPage.tsx';
 import { HostPage } from '../src/pages/HostPage.tsx';
 import { MemoryPage } from '../src/pages/MemoryPage.tsx';
+import { ServicesPage } from '../src/pages/ServicesPage.tsx';
 import { SettingsPage } from '../src/pages/SettingsPage.tsx';
 import { SiteStatsPage } from '../src/pages/SiteStatsPage.tsx';
 import { SoftwarePage } from '../src/pages/SoftwarePage.tsx';
@@ -27,6 +28,7 @@ import {
   FOLDERS,
   FOLDER_DETAIL,
   HOST,
+  HOST_SERVICES,
   IMAGES,
   LOGS,
   MEMORY_DETAIL,
@@ -102,6 +104,7 @@ window.fetch = async (input) => {
   if (url === '/api/images') return json(IMAGES);
   if (url === '/api/memory/detail') return json(MEMORY_DETAIL);
   if (url === '/api/software') return json(SOFTWARE);
+  if (url === '/api/host-services') return json(HOST_SERVICES);
   if (url.startsWith('/api/folders/detail?')) {
     const folder = new URLSearchParams(url.split('?')[1]).get('path');
     if (folder === FOLDER_DETAIL.path) return json(FOLDER_DETAIL);
@@ -122,6 +125,7 @@ type HarnessPage =
   | 'websites'
   | 'site'
   | 'software'
+  | 'services'
   | 'settings';
 const PAGES: readonly HarnessPage[] = [
   'host',
@@ -132,6 +136,7 @@ const PAGES: readonly HarnessPage[] = [
   'websites',
   'site',
   'software',
+  'services',
   'settings',
 ];
 
@@ -153,6 +158,7 @@ function Harness({ page }: { page: HarnessPage }) {
           {page === 'websites' && <WebsitesPage />}
           {page === 'site' && <SiteStatsPage id={STATS_SITE_ID} />}
           {page === 'software' && <SoftwarePage />}
+          {page === 'services' && <ServicesPage />}
           {page === 'settings' && <SettingsPage />}
         </Layout>
       </EventSourceContext.Provider>

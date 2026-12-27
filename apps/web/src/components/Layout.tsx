@@ -11,9 +11,13 @@ import { Menu, type MenuItem } from './Menu.tsx';
 import { WidgetsMenuContext } from '../grid/widgets-menu.ts';
 import { Link } from './Link.tsx';
 
-const NAV: { section: 'host' | 'containers' | 'websites' | 'software'; label: string }[] = [
+const NAV: {
+  section: 'host' | 'containers' | 'services' | 'websites' | 'software';
+  label: string;
+}[] = [
   { section: 'host', label: 'Host' },
   { section: 'containers', label: 'Docker' },
+  { section: 'services', label: 'Services' },
   { section: 'websites', label: 'Websites' },
   { section: 'software', label: 'Software' },
 ];
