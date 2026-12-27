@@ -40,6 +40,18 @@ _Avoid_: Dangling volume, orphan
 An operation that changes a Container's state: start, stop, restart, or remove.
 _Avoid_: Command, operation, control
 
+**Host Service**:
+A program systemd runs on the Host as a named service, outside Docker. A Container is never a Host Service.
+_Avoid_: Service (on its own), daemon, process, unit
+
+**Host Service Action**:
+An operation that changes a Host Service's state: start, stop or restart.
+_Avoid_: Kill, command, control
+
+**Protected Host Service**:
+A Host Service that Lookout lists but never changes, because the Host, Docker or the operator's way back in depends on it.
+_Avoid_: System service, locked, critical
+
 **Project Website**:
 The public static page that describes Lookout and how to install it. It is separate from the dashboard, which is never public.
 _Avoid_: Site (when ambiguous), landing page, docs site
