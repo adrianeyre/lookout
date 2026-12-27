@@ -26,6 +26,7 @@ interface View {
     | 'websites'
     | 'site'
     | 'software'
+    | 'services'
     | 'settings';
   /** Waits until the view is fully drawn, and sets up anything the screenshot shows. */
   prepare(page: Page): Promise<void>;
@@ -115,6 +116,13 @@ const VIEWS: View[] = [
     page: 'software',
     prepare: async (page) => {
       await page.getByTestId('software-entry').nth(11).waitFor();
+    },
+  },
+  {
+    name: 'services',
+    page: 'services',
+    prepare: async (page) => {
+      await page.getByTestId('service-row').nth(7).waitFor();
     },
   },
   {

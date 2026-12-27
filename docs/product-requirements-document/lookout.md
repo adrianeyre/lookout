@@ -53,7 +53,7 @@ There is one user: the owner and operator of the Host. They reach Lookout from a
 
 ### 6.1 Global layout
 
-- **FR-1** The app has two pages, **Host** and **Containers**. The Host page is the default. From v1.1 there is a third page, **Websites** (§14, SITE-1). A **Services** page is planned (§15, SVC-1).
+- **FR-1** The app has two pages, **Host** and **Containers**. The Host page is the default. From v1.1 there is a third page, **Websites** (§14, SITE-1). From v1.14 there is a **Services** page (§15, SVC-1).
 - **FR-2** A persistent header summary appears on every page, for example: `Containers: 4 running · 1 flagged | CPU 12% | Mem 61% | Disk 72%`. Each figure takes the warning colours from FR-12.
 - **FR-3** The UI follows the system light/dark theme by default. A **Menu** at the top right of every page holds **Widgets** (a side menu of the page's Widgets to show or hide, and Reset layout), **Settings**, and then **Log out**. Settings (`/settings`) offers the mode (System, the default, Light or Dark) and six themes (Teal, the default, Ocean, Violet, Rose, Forest and Slate). A choice shows at once and is kept in the browser's local storage, never on the server. Every mode and theme meets WCAG 2.2 level AA; a unit test checks each one's contrast and the end-to-end tests run axe on each.
 - **FR-4** The UI works on phone-width screens (≥ 360px) with no horizontal page scroll.
@@ -182,6 +182,8 @@ All configuration is by environment variable.
 | `LOOKOUT_TLS_WARN_DAYS` | `14` | v1.1: amber when a certificate expires within this many days |
 | `LOOKOUT_TLS_CRITICAL_DAYS` | `7` | v1.1: red within this many days |
 | `LOOKOUT_FOLDER_SCAN_HOURS` | `6` | Hours between scans of the largest folders (FR-14a); 0 scans only when asked |
+| `LOOKOUT_HOST_SERVICES_SOCKET` | *(none)* | v1.14: the Host Services helper's Unix socket; unset, Host Services are listed and never changed (§15) |
+| `LOOKOUT_PROTECTED_SERVICES` | *(none)* | v1.14, read by the helper: more Protected Host Services, comma-separated (SVC-8) |
 
 The repo will include a CLI helper (`pnpm hash-password`) that produces the password hash. The README must warn that `$` characters in the hash need escaping as `$$` inside a Compose file.
 

@@ -15,6 +15,11 @@ import { FakeDocker, makeContainer } from './fake-docker.ts';
 import { FAKE_SITE_MODES, FakeSite, makeCertificate, type FakeSiteMode } from './fake-site.ts';
 import { FIXTURE_LOGS, fixtureContainers } from './e2e-fixtures.ts';
 import { caddyLog } from './caddy-log.ts';
+import { HostServicesHelper } from '../src/host-services/helper/helper.ts';
+import { ProtectedServices } from '../src/host-services/helper/protection.ts';
+import { createHelperServer, listen } from '../src/host-services/helper/server.ts';
+import { FakeSystemBus } from './fake-system-bus.ts';
+import { cgroupFiles, processFiles, systemdHost } from './systemd-host.ts';
 
 const fixture = fileURLToPath(new URL('../../../e2e/fixtures/host/', import.meta.url));
 // The e2e hash is cheap on purpose, so sign-ins stay quick (#124 allows it only here).
@@ -52,6 +57,28 @@ if (process.env.LOOKOUT_E2E_SEED === '1') {
     await mkdir(path.dirname(path.join(nvm, file)), { recursive: true });
     await writeFile(path.join(nvm, file), text);
   }
+  // The Services page: two running Host Services, and a Container, which is not one.
+  const bootSeconds = Math.floor(Date.now() / 1000) - 3 * 86_400;
+  const systemd: Record<string, string> = {
+    ...systemdHost(),
+    ...cgroupFiles('/system.slice/cron.service', { memory: 3_400_000 }),
+    ...cgroupFiles('/system.slice/ssh.service', { memory: 6_100_000 }),
+    ...cgroupFiles(`/system.slice/docker-${'a'.repeat(64)}.scope`),
+    ...processFiles(4001, '/../cron.service', 5000, 'cron'),
+    ...processFiles(4002, '/../ssh.service', 5000, 'sshd'),
+    'usr/lib/systemd/system/cron.service': '[Unit]\nDescription=Scheduled jobs\n',
+    'usr/lib/systemd/system/ssh.service': '[Unit]\nDescription=OpenSSH server\n',
+  };
+  for (const [file, text] of Object.entries(systemd)) {
+    const target = path.join(config.hostRoot, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, text);
+  }
+  const stat = path.join(config.hostRoot, 'proc/stat');
+  await writeFile(
+    stat,
+    (await readFile(stat, 'utf8')).replace(/^btime .*$/m, `btime ${bootSeconds}`),
+  );
   // Site Stats: today's requests for the shop site (shop-web-1's lookout.url), as Caddy logs
   // them: 3 human visitors with 5 page views between them, and 2 bot requests.
   if (config.dataDir) await rm(config.dataDir, { recursive: true, force: true });
@@ -143,6 +170,34 @@ function seedDocker() {
 }
 seedDocker();
 
+// The real Host Services helper, talking to a made-up systemd (ADR-0019).
+const bus = new FakeSystemBus();
+function seedHostServices() {
+  bus.units.clear();
+  bus.add('cron.service', { description: 'Scheduled jobs' });
+  bus.add('ssh.service', { description: 'OpenSSH server' });
+  bus.add('print.service', { description: 'Printing <b>server</b>' });
+  bus.add('print.socket', { relations: { Triggers: ['print.service'] } });
+  bus.add('print-web.service', {
+    description: 'Printing web page',
+    relations: { Requires: ['print.service'] },
+  });
+  bus.add('zfs-check.service', { description: 'Disc check', activeState: 'failed' });
+}
+seedHostServices();
+bus.jobMs = 150;
+if (config.hostServicesSocket) {
+  const quiet = { info: () => undefined, warn: () => undefined };
+  const busPath = `${config.hostServicesSocket}.bus`;
+  await bus.listen(busPath);
+  const helper = new HostServicesHelper({
+    busPath,
+    protectedServices: new ProtectedServices(),
+    log: quiet,
+  });
+  await listen(createHelperServer(helper, quiet), config.hostServicesSocket);
+}
+
 const app = await buildApp({
   config,
   docker,
@@ -206,6 +261,11 @@ app.get<{ Params: { kind: 'events' | 'logs' | 'stats' } }>(
   e2e,
   async (request) => ({ open: docker.openStreams(request.params.kind) }),
 );
+
+app.post('/__e2e/host-services/reset', e2e, async () => {
+  seedHostServices();
+  return { ok: true };
+});
 
 app.post<{ Params: { site: string }; Body: { mode: FakeSiteMode } }>(
   '/__e2e/sites/:site',

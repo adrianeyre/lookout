@@ -33,6 +33,7 @@ Website: [lookout.adrianeyre.co.uk](https://lookout.adrianeyre.co.uk) · Reposit
 - **Websites:** every Hosted Site the Host serves (found from Traefik labels, a `lookout.url` label or `LOOKOUT_SITES`), checked every minute: up, slow or down, the status code, response time, TLS certificate expiry, and the state of the Container behind it. Down sites and certificates about to expire are **Flagged**.
 - **Not monitored hint:** running Containers that publish a port but have no `lookout.url` label or Traefik router are listed under the Websites page, with how to add the label, so a web app never silently goes unchecked.
 - **Software:** notable software installed on the Host and the versions it runs (OS, kernel, every Node from nvm with its npm and pnpm, Python, git, gh, OpenSSH, snapd, ufw, and any dpkg package you add), with sshd's running state, ufw's enabled state, and an **update available** badge when apt's package lists offer a newer version. Read from the Host's files, never by running anything on it. Docker is left to the Docker page.
+- **Host Services:** the programs systemd runs on the Host outside Docker, with state, uptime, memory and CPU. An optional helper adds the ones that failed, and Stop, Start and Restart, but never for what the Host, Docker or your own way back in depends on. See [Host Services](#host-services).
 - **Site Stats:** each Hosted Site's visitors, page views, bots, status codes and response times from your reverse proxy's access logs, plus uptime, certificate expiry, and its disk and Docker space, kept as daily totals for 90 days and drawn as charts on its own page. The Host page adds Docker's disk usage, with what could be reclaimed.
 - **Container Actions with guard-rails:** start, stop and restart (with confirmation), and remove stopped Containers (type the name to confirm). Lookout never touches its own Container, never removes volumes and never force-removes. There is deliberately no shell.
 - **Largest folders.** The ten folders using the most disc space, anywhere on the Host, as a pie chart and a list, each with a bar of its share of its disc. Scanned gently every 6 hours, or when you ask; folders Lookout cannot read are counted and named as left out.
@@ -122,6 +123,13 @@ Software ([Software](#software)):
 | `LOOKOUT_SOFTWARE`      | _(none)_            | More dpkg packages to list, comma-separated, such as `nginx,postgresql-client`. Packages that are not installed are hidden. Docker's own packages (`docker-*`, `containerd*`) are refused.                                              |
 | `LOOKOUT_SOFTWARE_DIRS` | _(none)_            | Folders on the Host holding software unpacked from a download, comma-separated, such as `/home/adrian/opt`. Each folder inside named `<name>-<version>…` (`blender-5.3.1-linux-x64`) is listed as that software and version. At most 8. |
 
+Host Services ([Host Services](#host-services)). The helper reads the first, from the same `.env`, and [`compose.host-services.yaml`](compose.host-services.yaml) sets the second:
+
+| Variable                       | Default  | What it does                                                                                                                                                                                                                             |
+| ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOOKOUT_PROTECTED_SERVICES`   | _(none)_ | More Host Services that are never changed, comma-separated, such as `nginx,backup@*`. A `*` may end a name. They add to the [built-in list](#host-services), which nothing can shorten. The helper refuses to start with an invalid one. |
+| `LOOKOUT_HOST_SERVICES_SOCKET` | _(none)_ | The helper's Unix socket, an absolute path. Unset, Host Services are listed and nothing can be changed.                                                                                                                                  |
+
 Site Stats ([Site Stats](#site-stats)):
 
 | Variable                       | Default  | What it does                                                                                                                                                                           |
@@ -165,6 +173,47 @@ The **Software** page lists notable software installed on the Host and the versi
 - **Not listed:** Docker, and software that only exists inside Containers (their Images are on the Docker page).
 - **Refresh:** the list is read when the page asks and kept for an hour on the server; **Refresh** reads the Host again straight away.
 - **Reaching nvm:** nvm lives in your home folder, which Lookout's user (UID 65532) usually cannot enter. `chmod o+x ~` lets it pass through your home to `~/.nvm` without being able to list or read anything else there; otherwise Node, npm and pnpm are hidden. Lookout only reads nvm's version folders, its `alias` files and the npm and pnpm `package.json` files.
+
+## Host Services
+
+The **Services** page lists the programs systemd runs on the Host outside Docker, each with its description, state, uptime, memory and CPU (of one core, as for Containers), and refreshes every 5 seconds while it is open. This needs nothing more than the default install: everything is read through the read-only `/host` mount. It needs a Host with systemd and cgroup v2, which current Debian, Ubuntu, Fedora and Raspberry Pi OS have. A value the Host does not give is shown as unknown: Raspberry Pi OS, for one, leaves memory accounting off unless its kernel is told otherwise.
+
+### Stop, Start and Restart
+
+These need a helper, a second small Container that can ask the Host's systemd. Read [what it can do](#the-host-services-helper) first, then add it with Docker Compose 2.24 or later:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/adrianeyre/lookout/main/compose.host-services.yaml
+docker compose -f compose.yaml -f compose.host-services.yaml up -d
+```
+
+With the [Docker socket proxy](#narrowing-docker-access) as well, give the helper's file last. The other way round, Lookout loses the helper's socket:
+
+```sh
+docker compose -f compose.yaml -f compose.socket-proxy.yaml -f compose.host-services.yaml up -d
+```
+
+Give the same files every time you run `docker compose`, or name them once in `.env` (`COMPOSE_FILE=compose.yaml:compose.host-services.yaml`). The helper runs the same Image as Lookout, and the file sets the version of both, whatever `compose.yaml` says: to upgrade, change both there. To take the helper away, run `docker compose up -d --remove-orphans` without its file (and set the version in `compose.yaml` first).
+
+- **Stop** asks first, and names what else would stop with it. It is systemd's own stop, which kills only what does not end in time. It also stops the sockets that would start the Host Service again, and **Start** brings them back.
+- **A stop lasts until the next boot.** Nothing is ever enabled, disabled or edited, so a Host Service set to start at boot runs again after one.
+- **What you stopped stays listed** with a Start button, also after Lookout restarts, until it runs again.
+- **Failed** Host Services are listed first, marked with a flag. Without the helper they are not shown.
+- **Something else may start it again:** a timer, another program, or your package manager during an update.
+- There is no force kill, no enable or disable, and no log. Use `systemctl` and `journalctl` on the Host.
+
+**Protected Host Services** are listed but never changed, by the name systemd has for them or by an alias, and neither is anything that would stop one along with it:
+
+| Protected                                                                    | Why                          |
+| ---------------------------------------------------------------------------- | ---------------------------- |
+| `docker`, `containerd`                                                       | Lookout runs on them         |
+| `dbus`, `dbus-broker`, `polkit`, `systemd-*`                                 | The Host runs on them        |
+| `ssh`, `sshd`, `tailscaled`, `wg-quick@*`                                    | Your way back in             |
+| `NetworkManager`, `networking`, `wpa_supplicant`, `iwd`, `dhcpcd`, `connman` | The network                  |
+| `user@*`, `getty@*`, `serial-getty@*`                                        | Login sessions               |
+| `rescue`, `emergency`, `debug-shell`                                         | For recovering a broken Host |
+
+Add your own with `LOOKOUT_PROTECTED_SERVICES`, for example the VPN or tunnel you reach the Host through if it is not in the list.
 
 ## Site Stats
 
@@ -289,6 +338,17 @@ docker compose -f compose.yaml -f compose.socket-proxy.yaml up -d
 
 Someone who compromised Lookout could then still read Container details (including environment values) and start, stop, restart or remove Containers, but could no longer `exec` into them, create a Container with the Host's filesystem mounted, or pull Images. The proxy has no network and no TCP port: it listens on a Unix socket in a volume only it and Lookout mount, which only Lookout's user may open, so no other process on the Host reaches it. It uses about 10 MB of memory and needs Docker Compose 2.24 or later. It checks each request's method and path, not its query, so it would let Lookout force-remove a running Container with its volumes; Lookout's code never asks to ([ADR-0011](docs/architectural-decision-record/0011-optional-docker-socket-proxy.md) records this until the next review). It is opt-in because it is one more Container to run and update.
 
+### The Host Services helper
+
+The optional helper behind Stop, Start and Restart ([Host Services](#host-services), [ADR-0019](docs/architectural-decision-record/0019-host-services-through-an-optional-helper.md)) is **root-equivalent on the Host**: it runs as root and talks to systemd over D-Bus. Without it, Lookout has no such access.
+
+- **What limits it:** no network, no capabilities, a read-only filesystem, and nothing of the Host's but the D-Bus socket. It answers two requests only, to list Host Services and to stop, start or restart one by name, one at a time. It checks what is protected itself, whatever Lookout asks.
+- **Who can reach it:** only Lookout. Its socket is in a volume in memory that only root and Lookout's group may enter, so no other Container or Host user can open it.
+- **Why `apparmor=unconfined`:** Docker's default AppArmor profile (Ubuntu, Debian) blocks D-Bus, which is all the helper is for. It is lifted for the helper only; Lookout keeps it, and still cannot use D-Bus.
+- **What someone who compromised Lookout could do with it:** stop, start or restart any Host Service that is not protected, including starting an installed one that was not running, so protect any that would matter with `LOOKOUT_PROTECTED_SERVICES`. They could not run commands of their own, change a Host Service's settings, or touch a protected one. On its own that is far less than the Docker socket already gives, so the helper matters most if you use the [Docker socket proxy](#narrowing-docker-access).
+
+The [Host Services security review](docs/security-review-v1.14.md) lists what was checked, against a real systemd.
+
 ## Updating and versions
 
 ```sh
@@ -318,21 +378,23 @@ To run exactly the Image you verified, pin it by digest in `compose.yaml` (`imag
 
 ## Troubleshooting
 
-| What you see                                            | Likely cause and fix                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docker compose up` says a variable is required         | A line is missing from `.env`. The message names it.                                                                                                                                                                                                                                                  |
-| The Container exits with "Lookout cannot start"         | An invalid setting; the log names every one. A password hash that "is not a valid Argon2id hash" usually means its `$` were not written as `$$`.                                                                                                                                                      |
-| The page does not load                                  | Lookout listens only on `LOOKOUT_BIND_ADDRESS`. Use exactly that address, and check `docker compose ps` says `healthy`.                                                                                                                                                                               |
-| Containers page says **Docker unavailable**             | The Docker socket is not mounted, or `DOCKER_GID` is not the socket's group (`stat -c %g /var/run/docker.sock`), so Lookout cannot open it. The Host page keeps working meanwhile, and Lookout reconnects on its own.                                                                                 |
-| Metrics look wrong: tiny memory, one disk, odd hostname | The Host root is not mounted, so Lookout is reading its own Container. Check the `- /:/host:ro,rslave` volume in `compose.yaml`.                                                                                                                                                                      |
-| A disc is missing from Disc space                       | Its mount point is not readable by Lookout's unprivileged user. See [Running as non-root](#security).                                                                                                                                                                                                 |
-| Network shows only `lo`, or no traffic                  | `network_mode: host` was removed; Lookout then sees its own Container's network.                                                                                                                                                                                                                      |
-| A Hosted Site says "Not checked"                        | It came from a Container label on a port that Container does not publish, or with `lookout.check: public` it points at a private or loopback address. A label may come from an Image's publisher, so Lookout only checks such URLs within bounds; list the URL in `LOOKOUT_SITES` to check it anyway. |
-| A Hosted Site is down in Lookout but works in a browser | Checks connect to the Host (`127.0.0.1`) on the URL's port. If nothing on the Host listens there (the site is served elsewhere), name it in a `lookout.url` label, which is then checked at its public address, label its Container `lookout.check: public` or remove it from `LOOKOUT_SITES`.        |
-| A Traefik site is missing from Websites                 | Its router rule has no `Host(...)` (for example `HostRegexp` or a path-only rule), or the Container has `traefik.enable=false`. `LOG_LEVEL=debug` logs each router that was skipped.                                                                                                                  |
-| "Too many failed attempts"                              | Five wrong passwords in 15 minutes from that address. Wait, or restart Lookout to reset it.                                                                                                                                                                                                           |
-| "Lookout does not answer to this host name"             | You reached Lookout by a name it does not know. Add the name to `LOOKOUT_HOSTNAMES`, or use its IP address.                                                                                                                                                                                           |
-| Signed out after an update or restart                   | Expected: restarting Lookout signs everyone out, so a logged-out cookie can never work again.                                                                                                                                                                                                         |
+| What you see                                            | Likely cause and fix                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docker compose up` says a variable is required         | A line is missing from `.env`. The message names it.                                                                                                                                                                                                                                                                                                             |
+| The Container exits with "Lookout cannot start"         | An invalid setting; the log names every one. A password hash that "is not a valid Argon2id hash" usually means its `$` were not written as `$$`.                                                                                                                                                                                                                 |
+| The page does not load                                  | Lookout listens only on `LOOKOUT_BIND_ADDRESS`. Use exactly that address, and check `docker compose ps` says `healthy`.                                                                                                                                                                                                                                          |
+| Containers page says **Docker unavailable**             | The Docker socket is not mounted, or `DOCKER_GID` is not the socket's group (`stat -c %g /var/run/docker.sock`), so Lookout cannot open it. The Host page keeps working meanwhile, and Lookout reconnects on its own.                                                                                                                                            |
+| Metrics look wrong: tiny memory, one disk, odd hostname | The Host root is not mounted, so Lookout is reading its own Container. Check the `- /:/host:ro,rslave` volume in `compose.yaml`.                                                                                                                                                                                                                                 |
+| A disc is missing from Disc space                       | Its mount point is not readable by Lookout's unprivileged user. See [Running as non-root](#security).                                                                                                                                                                                                                                                            |
+| Network shows only `lo`, or no traffic                  | `network_mode: host` was removed; Lookout then sees its own Container's network.                                                                                                                                                                                                                                                                                 |
+| A Hosted Site says "Not checked"                        | It came from a Container label on a port that Container does not publish, or with `lookout.check: public` it points at a private or loopback address. A label may come from an Image's publisher, so Lookout only checks such URLs within bounds; list the URL in `LOOKOUT_SITES` to check it anyway.                                                            |
+| A Hosted Site is down in Lookout but works in a browser | Checks connect to the Host (`127.0.0.1`) on the URL's port. If nothing on the Host listens there (the site is served elsewhere), name it in a `lookout.url` label, which is then checked at its public address, label its Container `lookout.check: public` or remove it from `LOOKOUT_SITES`.                                                                   |
+| A Traefik site is missing from Websites                 | Its router rule has no `Host(...)` (for example `HostRegexp` or a path-only rule), or the Container has `traefik.enable=false`. `LOG_LEVEL=debug` logs each router that was skipped.                                                                                                                                                                             |
+| "Too many failed attempts"                              | Five wrong passwords in 15 minutes from that address. Wait, or restart Lookout to reset it.                                                                                                                                                                                                                                                                      |
+| "Lookout does not answer to this host name"             | You reached Lookout by a name it does not know. Add the name to `LOOKOUT_HOSTNAMES`, or use its IP address.                                                                                                                                                                                                                                                      |
+| Services says "The helper cannot be reached"            | `docker logs lookout-host-services` says why. Not running: an invalid `LOOKOUT_PROTECTED_SERVICES`, which it names. "An AppArmor policy prevents this sender": `apparmor=unconfined` is missing from its `security_opt`. Nothing in its log: `compose.host-services.yaml` must come last, after `compose.socket-proxy.yaml`, or Lookout does not get its socket. |
+| Services says the Host does not run systemd             | Expected on a Host with another init system (Alpine, some NAS systems) or with cgroup v1. There is nothing to list, and the helper cannot work: if you added it, Docker says `/run/dbus/system_bus_socket` does not exist. Leave its file out.                                                                                                                   |
+| Signed out after an update or restart                   | Expected: restarting Lookout signs everyone out, so a logged-out cookie can never work again.                                                                                                                                                                                                                                                                    |
 
 ## Screenshots
 
@@ -344,6 +406,10 @@ These come from the [screenshot harness](apps/web/screenshots/), which renders t
 
 <p>
   <img src="docs/images/software-light-desktop.png" alt="The Software page: the OS, kernel, Node versions from nvm with npm and pnpm, Python, git, gh, OpenSSH with sshd running, snapd and ufw disabled, each with where it was read from, and update available badges on git and gh." width="100%" />
+</p>
+
+<p>
+  <img src="docs/images/services-dark-desktop.png" alt="The Services page: a failed Host Service first, then running and stopped ones by name, each with its description, state, uptime, CPU and memory, and Stop, Restart or Start buttons." width="100%" />
 </p>
 
 <p>
@@ -437,7 +503,7 @@ The workspace has three packages: `apps/web` (Vite + React SPA), `apps/server` (
 - [Product requirements](docs/product-requirements-document/lookout.md)
 - [Architectural decision records](docs/architectural-decision-record/)
 - [Glossary](GLOSSARY.md)
-- [v1 security review](docs/security-review-v1.md), [v1.1](docs/security-review-v1.1.md) and [v1.2](docs/security-review-v1.2.md)
+- [v1 security review](docs/security-review-v1.md), [v1.1](docs/security-review-v1.1.md), [v1.2](docs/security-review-v1.2.md) and [v1.14, Host Services](docs/security-review-v1.14.md)
 
 ## Licence
 

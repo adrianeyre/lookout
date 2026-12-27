@@ -62,6 +62,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     softwareDirs: [],
     email: null,
     publicUrl: null,
+    hostServicesSocket: null,
     ...overrides,
   };
 }

@@ -15,7 +15,13 @@ test.describe('Software page (#35, #36)', () => {
   test('is a top-level tab after Websites and deep-links to /software', async ({ page }) => {
     await login(page);
     const nav = page.getByRole('navigation', { name: 'Main' });
-    await expect(nav.getByRole('link')).toHaveText(['Host', 'Docker', 'Websites', 'Software']);
+    await expect(nav.getByRole('link')).toHaveText([
+      'Host',
+      'Docker',
+      'Services',
+      'Websites',
+      'Software',
+    ]);
     await nav.getByRole('link', { name: 'Software' }).click();
     await expect(page).toHaveURL(/\/software$/);
     await expect(nav.getByRole('link', { name: 'Software' })).toHaveAttribute(

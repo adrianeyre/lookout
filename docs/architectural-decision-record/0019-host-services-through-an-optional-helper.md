@@ -14,7 +14,7 @@ The operator wants to see what runs on the Host outside Docker, and to stop it, 
 - Stop also stops the sockets that would start the service again, and Start brings them back.
 - Nothing is enabled or disabled, so a stop lasts until the next boot and a reboot undoes it.
 
-**Protected Host Services** are listed but never changed. The helper enforces this, not only Lookout or the page, and it checks everything an action would also stop. The list is fixed in code: Docker and containerd, D-Bus and polkit, SSH, login sessions, every `systemd-*` service, network managers, VPNs such as Tailscale, and the rescue, emergency and debug shells. `LOOKOUT_PROTECTED_SERVICES` can add to it, never remove from it.
+**Protected Host Services** are listed but never changed. The helper enforces this, not only Lookout or the page, and it checks everything an action would also stop, and refuses to start or stop anything that would take the Host down. The list is fixed in code: Docker and containerd, D-Bus and polkit, SSH, login sessions, every `systemd-*` service, network managers, VPNs such as Tailscale, and the rescue, emergency and debug shells. `LOOKOUT_PROTECTED_SERVICES` can add to it, never remove from it.
 
 ## Considered options
 
@@ -26,8 +26,8 @@ The operator wants to see what runs on the Host outside Docker, and to stop it, 
 
 ## Consequences
 
-- **The helper is root-equivalent on the Host.** It runs as root and needs `apparmor=unconfined`, because Docker's default AppArmor profile blocks D-Bus (tested on Ubuntu, 27 December 2026: with it, D-Bus answers "An AppArmor policy prevents this sender"; without it, root with no capabilities is accepted). What protects it is that only Lookout can reach it, and how little it accepts.
-- With the helper and the Docker socket proxy, a compromised Lookout could also stop, start or restart any Host Service that is not protected, including starting an installed one that was not running. It could not run commands, change unit files, or touch a Protected Host Service. This is **accepted**; it **stops being true** if the helper gains another operation, and is revisited by the next pen-test round, on 25 February 2027 at the latest.
+- **The helper is root-equivalent on the Host.** It runs as root and needs `apparmor=unconfined`, because Docker's default AppArmor profile blocks D-Bus (tested on Ubuntu, 27 December 2026: with it, D-Bus answers "An AppArmor policy prevents this sender"; without it, root with no capabilities is accepted, and a real stop, start and restart worked). What protects it is that only Lookout can reach it, and how little it accepts.
+- With the helper and the Docker socket proxy, a compromised Lookout could also stop, start or restart any Host Service that is not protected, including starting an installed one that was not running. An instance such as `backup@anything` is the exception, because its name is an argument: the helper starts one only if it failed, was stopped here, or something on the Host asks for it. Lookout could not run commands, change unit files, or touch a Protected Host Service. This is **accepted**, and was again by the [security review](../security-review-v1.14.md) before release; it **stops being true** if the helper gains another operation, and is revisited by the next pen-test round, on 25 February 2027 at the latest.
 - Without the helper, failed Host Services are not shown: a failed service has no cgroup to find.
 - Lookout keeps the names of Host Services it stopped in `LOOKOUT_DATA_DIR`, so they stay listed with a Start button after it restarts.
 - Failed Host Services raise no Alert and are not in the header summary. Some fail harmlessly, so that would first need a way to ignore them.

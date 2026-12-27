@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CONTAINERS, DETAIL, HOST } from './fixtures.ts';
+import { CONTAINERS, DETAIL, HOST, HOST_SERVICES } from './fixtures.ts';
 
 const source = (name: string) => readFileSync(path.join(import.meta.dirname, name), 'utf8');
 
@@ -30,6 +30,17 @@ describe('screenshot harness (PRD WEB-6)', () => {
     for (const container of CONTAINERS) {
       expect(container.image).not.toMatch(/adrianeyre\/(?!lookout)/);
     }
+    // Of names a real Host has, only ssh, which the docs name as protected (#54).
+    expect(HOST_SERVICES.services.map((service) => service.name)).toEqual([
+      'tide-tables.service',
+      'beacon.service',
+      'chart-printer.service',
+      'chart-printer-web.service',
+      'foghorn.service',
+      'logbook.service',
+      'ssh.service',
+      'weather-station.service',
+    ]);
     // Environment values are never part of the fixtures, only names.
     expect(JSON.stringify(DETAIL)).not.toMatch(/"env":/);
   });

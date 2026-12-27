@@ -18,6 +18,7 @@ export default defineConfig({
       input: {
         main: 'src/main.ts',
         healthcheck: 'src/healthcheck.ts',
+        'host-services-helper': 'src/host-services-helper.ts',
         'hash-password': 'src/cli/hash-password.ts',
       },
       output: { format: 'es', entryFileNames: '[name].js', chunkFileNames: '[name].js' },

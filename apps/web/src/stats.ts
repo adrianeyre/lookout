@@ -25,11 +25,13 @@ export interface Loaded<T> {
 
 /**
  * GETs `url` now, again after `delayFor(latest value)` ms each time, and whenever `refresh` is
- * called. A failure keeps the last value and sets `error`; a later success clears it.
+ * called. A failure keeps the last value and sets `error`; a later success clears it. With
+ * `whileVisible` it stops while the tab is hidden, and asks at once when it is shown again.
  */
 export function usePolledJson<T>(
   url: string,
   delayFor: (value: T | undefined) => number,
+  { whileVisible = false }: { whileVisible?: boolean } = {},
 ): Loaded<T> {
   const [state, setState] = useState<{
     url: string;
@@ -47,7 +49,13 @@ export function usePolledJson<T>(
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let latest: T | undefined;
-    const load = () =>
+    let paused = false;
+    const hidden = () => whileVisible && document.visibilityState === 'hidden';
+    const load = () => {
+      if (hidden()) {
+        paused = true;
+        return;
+      }
       void getJson<T>(url).then((result) => {
         if (cancelled) return;
         if (result.ok) latest = result.value;
@@ -60,12 +68,20 @@ export function usePolledJson<T>(
         });
         timer = setTimeout(load, delayRef.current(latest));
       });
+    };
+    const onVisible = () => {
+      if (!paused || hidden()) return;
+      paused = false;
+      load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     load();
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [url, version]);
+  }, [url, version, whileVisible]);
   const current = state.url === url;
   return {
     value: current ? state.value : undefined,

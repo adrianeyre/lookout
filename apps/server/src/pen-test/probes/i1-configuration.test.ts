@@ -304,6 +304,68 @@ describe("I1: Lookout's own service in compose.yaml", () => {
   });
 });
 
+describe('Host Services (#50, #53): compose.host-services.yaml', () => {
+  const FILE = 'compose.host-services.yaml';
+  const helper = () => service(FILE, 'host-services-helper');
+  const lookout = () => service(FILE, 'lookout');
+  /** Without comments, which explain the settings by name. */
+  const settings = (text: string) => text.replace(/^\s*#.*\n/gm, '');
+
+  it('gives the helper no network, no capability, no new privileges and a memory limit', () => {
+    expect(helper()).toMatch(/^\s+network_mode: none$/m);
+    expect(helper()).toMatch(/^\s+read_only: true$/m);
+    expect(helper()).toMatch(/cap_drop:\n\s+- ALL/);
+    expect(helper()).toMatch(/^\s+- no-new-privileges:true$/m);
+    expect(helper()).toMatch(/^\s+mem_limit: \d+m$/m);
+    expect(settings(helper())).not.toMatch(/^\s+(privileged|pid|cap_add|ipc|devices|ports):/m);
+  });
+
+  it('cannot be stopped from the Containers page', () => {
+    expect(helper()).toMatch(/lookout\.self: 'true'/);
+  });
+
+  it('mounts the system D-Bus socket and the shared volume only', () => {
+    const volumes = settings(helper()).split(/^ {4}volumes:\n/m)[1]!;
+    expect(volumes.match(/^ {6}- .*$/gm)).toEqual([
+      '      - type: bind',
+      '      - host-services-socket:/run/lookout-host-services',
+    ]);
+    expect(volumes).toMatch(/source: \/run\/dbus\/system_bus_socket$/m);
+    expect(volumes).toMatch(/create_host_path: false/);
+  });
+
+  it('lifts AppArmor for the helper only', () => {
+    expect(settings(read(FILE)).match(/apparmor/g)).toHaveLength(1);
+    expect(settings(helper())).toMatch(/^\s+- apparmor=unconfined$/m);
+  });
+
+  it("changes nothing of Lookout's but its version, the helper's socket and the order", () => {
+    const keys = [...settings(lookout()).matchAll(/^ {4}(\w+):/gm)].map((m) => m[1]);
+    expect(keys).toEqual(['image', 'depends_on', 'environment', 'volumes']);
+    expect(settings(lookout())).not.toMatch(/dbus/);
+    expect(settings(lookout()).match(/^ {6}- .*$/gm)).toEqual([
+      '      - host-services-helper',
+      '      - host-services-socket:/run/lookout-host-services',
+    ]);
+  });
+
+  it('runs both from the same version of the Image', () => {
+    const images = [...read(FILE).matchAll(/^ {4}image: (\S+)$/gm)].map((m) => m[1]);
+    expect(images).toHaveLength(2);
+    expect(new Set(images).size).toBe(1);
+  });
+
+  it('keeps the socket in memory, for root and group 65532 only', () => {
+    expect(read(FILE)).toMatch(/type: tmpfs\n\s+device: tmpfs\n\s+o: uid=0,gid=65532,mode=0750,/);
+  });
+
+  it('is opt-in: the default install says nothing of it', () => {
+    for (const file of ['compose.yaml', 'compose.socket-proxy.yaml']) {
+      expect(read(file), file).not.toMatch(/host-services|dbus|apparmor/i);
+    }
+  });
+});
+
 describe("I1: Lookout's Image (Dockerfile)", () => {
   const dockerfile = () => read('Dockerfile');
 

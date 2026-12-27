@@ -7,6 +7,7 @@ describe('routeFor', () => {
     expect(routeFor('/containers/')).toEqual({ name: 'containers' });
     expect(routeFor('/login')).toEqual({ name: 'login' });
     expect(routeFor('/websites')).toEqual({ name: 'websites' });
+    expect(routeFor('/services')).toEqual({ name: 'services' });
     expect(routeFor('/software')).toEqual({ name: 'software' });
     expect(routeFor('/software/')).toEqual({ name: 'software' });
     expect(routeFor('/settings')).toEqual({ name: 'settings' });

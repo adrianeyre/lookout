@@ -3532,3 +3532,64 @@ tr.hl[data-highlight='on'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The Services page (PRD §15). */
+.services__note {
+  margin-block-end: var(--space-4);
+}
+
+.service {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+}
+
+.service--actions {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 2fr);
+}
+
+.service__description {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.service__actions {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.service__reason {
+  margin: 0;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+/* Takes no room until there is something to say; its live region is always there. */
+.service__progress {
+  grid-column: 1 / -1;
+}
+
+.service__progress:not(:has(.actions__status:not(:empty), .error)) {
+  margin-block-start: calc(-1 * var(--space-2));
+}
+
+.service__progress .error {
+  margin: 0;
+}
+
+.dialog__names {
+  max-block-size: 10rem;
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-5);
+  overflow-y: auto;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .service,
+  .service--actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

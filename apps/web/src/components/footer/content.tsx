@@ -280,7 +280,7 @@ export function TermsAndConditions() {
   );
 }
 
-const GRID_PAGES = ['host', 'containers', 'container', 'websites', 'settings'];
+const GRID_PAGES = ['host', 'containers', 'container', 'services', 'websites', 'settings'];
 
 const STORAGE = [
   {
