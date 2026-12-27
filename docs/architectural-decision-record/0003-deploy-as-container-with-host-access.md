@@ -12,6 +12,8 @@ status: accepted
 
 We do **not** use `privileged: true` or `pid: host`.
 
+_Amended 27 December 2026:_ [ADR-0019](./0019-host-services-through-an-optional-helper.md) adds an optional helper Container that holds the Host's D-Bus socket. Lookout's own access is unchanged.
+
 ## Considered Options
 
 - **Native Node process under systemd:** gives accurate metrics without extra mounts, but needs Node on the Host and a hand-rolled install/update process.

@@ -31,7 +31,7 @@ These are deliberately out of scope. Each one should get its own ADR if it is ev
 | Alerts/notifications (email, ntfy, Discord…) | Dashboard only in v1 and v1.1, including for Hosted Sites. Email Alerts were added later: [ADR-0018](../architectural-decision-record/0018-alerts-by-email.md) |
 | Multiple users / roles | [ADR-0008](../architectural-decision-record/0008-single-password-private-network.md) |
 | CPU/drive temperatures | Sensor support varies too much between machines |
-| Top processes | Would need the host's PID namespace, which widens the attack surface |
+| Top processes | Would need the host's PID namespace, which widens the attack surface. Host Services (§15) are not processes: they are listed without it ([ADR-0019](../architectural-decision-record/0019-host-services-through-an-optional-helper.md)) |
 | A list of Images on disk (sizes, dangling) | Containers come first; possible future page |
 | Exposure to the public internet | [ADR-0008](../architectural-decision-record/0008-single-password-private-network.md) |
 
@@ -53,7 +53,7 @@ There is one user: the owner and operator of the Host. They reach Lookout from a
 
 ### 6.1 Global layout
 
-- **FR-1** The app has two pages, **Host** and **Containers**. The Host page is the default. From v1.1 there is a third page, **Websites** (§14, SITE-1).
+- **FR-1** The app has two pages, **Host** and **Containers**. The Host page is the default. From v1.1 there is a third page, **Websites** (§14, SITE-1). A **Services** page is planned (§15, SVC-1).
 - **FR-2** A persistent header summary appears on every page, for example: `Containers: 4 running · 1 flagged | CPU 12% | Mem 61% | Disk 72%`. Each figure takes the warning colours from FR-12.
 - **FR-3** The UI follows the system light/dark theme by default. A **Menu** at the top right of every page holds **Widgets** (a side menu of the page's Widgets to show or hide, and Reset layout), **Settings**, and then **Log out**. Settings (`/settings`) offers the mode (System, the default, Light or Dark) and six themes (Teal, the default, Ocean, Violet, Rose, Forest and Slate). A choice shows at once and is kept in the browser's local storage, never on the server. Every mode and theme meets WCAG 2.2 level AA; a unit test checks each one's contrast and the end-to-end tests run axe on each.
 - **FR-4** The UI works on phone-width screens (≥ 360px) with no horizontal page scroll.
@@ -297,3 +297,38 @@ The operator wants to see which websites the Host serves and whether they are up
 3. Playwright: a fake target switched from 200 to 503 turns its row down within one check interval; a certificate expiring in 5 days shows red; a Container with Traefik labels adds its Hosted Site live; stopping the Container behind a Hosted Site shows both as Flagged, linked to each other; Check now updates a row without waiting for the interval.
 4. The Websites page, its filters and the header summary work at 360px with no horizontal scroll, in light and dark.
 
+## 15. Host Services
+
+The operator can see which programs systemd runs on the Host outside Docker, and stop, start or restart them. The design and its security trade-offs are in [ADR-0019](../architectural-decision-record/0019-host-services-through-an-optional-helper.md).
+
+### 15.1 User stories
+
+1. As the operator, I see every Host Service that is running, and any that failed, without signing in over SSH.
+2. As the operator, I stop a Host Service I don't need right now, and start it again from the same place.
+3. As the operator, I can't stop something the Host, Docker or my own way back in depends on.
+
+### 15.2 Functional
+
+- **SVC-1 Page:** a **Services** item in the main navigation, after Docker, opens `/services`, headed "Host Services".
+- **SVC-2 What is listed:** running Host Services, failed ones, and those stopped through Lookout. Containers are never listed. A Host Service stopped through Lookout stays listed, with Start, until it runs again, including after Lookout restarts.
+- **SVC-3 Each row shows:** name, description, state, uptime, memory, CPU % and the Host Service Actions. Failed ones come first and are marked with an icon and words, not colour alone; the rest are alphabetical. A text filter matches name and description.
+- **SVC-4 Refresh:** every 5 s while the page is open. Nothing is read when no one has it open.
+- **SVC-5 Host Service Actions:** Stop and Restart when running; Start when stopped or failed. Stop and Restart ask first; Start does not. Each shows progress, then success or a plain error.
+- **SVC-6 Sockets:** Stop also stops the sockets that would start the Host Service again, and Start brings them back.
+- **SVC-7 The confirmation says** which sockets and which other running Host Services would stop too, and that a stop lasts until the next boot.
+- **SVC-8 Protected Host Services** are listed with their actions disabled and the reason. The helper refuses them, and any action that would also stop one. `LOOKOUT_PROTECTED_SERVICES` adds to the fixed list and cannot shorten it.
+- **SVC-9 Without the helper** the page lists running Host Services with no actions, and a note says how to turn actions on and that failed ones are not shown. If the helper is configured but unreachable, the page says so and falls back to the same list.
+- **SVC-10 Not included:** force kill, enable and disable, logs (the journal can hold secrets), user services, timers, and Alerts or a header figure for failed Host Services.
+
+### 15.3 Non-functional
+
+- Actions need the session and the `Origin` check (FR-29, FR-34), take only the name of a Host Service, and run one at a time.
+- The default install gains no new access. NFR-1 still holds for Lookout; the helper's footprint is outside it, like the Docker socket proxy's.
+- The release follows a security review of the helper.
+
+### 15.4 Acceptance criteria
+
+1. Tests prove the helper refuses every Protected Host Service, by its name and by its aliases, and any action that would also stop one, even when asked directly rather than through Lookout.
+2. On a real Host, a socket-activated Host Service stopped through Lookout stays stopped when its socket is next used, and Start brings back both.
+3. Playwright: stop, then start, a Host Service; a Protected Host Service offers neither; without the helper the list shows with no actions.
+4. The page works at 360px with no horizontal scroll, in light and dark.
