@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.0](https://github.com/adrianeyre/lookout/compare/v1.14.0...v1.15.0) (2026-12-28)
+
+### Features
+
+* a page for each Host Service, and sorting and warnings on the list ([c5eddd7](https://github.com/adrianeyre/lookout/commit/c5eddd706f1193fb8f9dae8047a9c47385ac3498))
+
 ## [1.14.0](https://github.com/adrianeyre/lookout/compare/v1.13.0...v1.14.0) (2026-12-27)
 
 ### Features
