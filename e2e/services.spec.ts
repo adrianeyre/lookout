@@ -181,6 +181,24 @@ test.describe('Services page', () => {
       await expect(page.getByTestId('services-helper-off')).toContainText('failed are not shown');
       await expect(page.getByRole('group', { name: /Host Service Actions/ })).toHaveCount(0);
       await expect(page.getByTestId('service-stop')).toHaveCount(0);
+
+      // On a Host Service's own page the note is under the Widgets, clear of the last of them.
+      for (const width of [1280, 360]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`${base}/services/cron.service`);
+        await expect(page.getByTestId('service-about')).toBeVisible();
+        const note = page.getByTestId('services-helper-off');
+        await expect(note).toBeVisible();
+        await expect
+          .poll(() =>
+            note.evaluate((element) => {
+              const widgets = [...document.querySelectorAll('.widget-grid > .widget')];
+              const lowest = Math.max(...widgets.map((w) => w.getBoundingClientRect().bottom));
+              return Math.round(element.getBoundingClientRect().top - lowest);
+            }),
+          )
+          .toBeGreaterThanOrEqual(16);
+      }
     } finally {
       await stopServer(server);
     }
