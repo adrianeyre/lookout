@@ -1,9 +1,13 @@
-import { useEffect, useId, useRef, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
+  hostServiceActionPath,
   hostServiceActionsOffered,
   type HostService,
   type HostServiceAction,
+  type HostServiceActionResult,
+  type HostServicesSnapshot,
 } from '@lookout/shared';
+import { postJson } from '../api.ts';
 import { shortName } from '../host-services.ts';
 
 export const HOST_SERVICE_WORDS: Record<
@@ -218,4 +222,45 @@ export function HostServiceActions({
       )}
     </div>
   );
+}
+
+/**
+ * Runs Host Service Actions one at a time: Start at once, Stop and Restart once confirmed in
+ * `dialog`, which the page puts somewhere. `onSnapshot` gets every Host Service as it is after.
+ */
+export function useHostServiceAction(onSnapshot: (snapshot: HostServicesSnapshot) => void): {
+  progress: ActionProgress | null;
+  choose: (service: HostService, action: HostServiceAction) => void;
+  dialog: ReactNode;
+} {
+  const [progress, setProgress] = useState<ActionProgress | null>(null);
+  const [confirming, setConfirming] = useState<{
+    action: 'stop' | 'restart';
+    service: HostService;
+  } | null>(null);
+
+  const run = async (name: string, action: HostServiceAction) => {
+    setConfirming(null);
+    setProgress({ name, action, state: 'pending' });
+    const result = await postJson<HostServiceActionResult>(hostServiceActionPath(name, action));
+    if (result.ok) {
+      onSnapshot(result.value.snapshot);
+      setProgress({ name, action, state: 'done' });
+    } else setProgress({ name, action, state: 'failed', error: result.message });
+  };
+  return {
+    progress,
+    choose: (service, action) => {
+      if (action === 'start') void run(service.name, action);
+      else setConfirming({ action, service });
+    },
+    dialog: confirming && (
+      <ConfirmHostServiceDialog
+        action={confirming.action}
+        service={confirming.service}
+        onConfirm={() => void run(confirming.service.name, confirming.action)}
+        onCancel={() => setConfirming(null)}
+      />
+    ),
+  };
 }

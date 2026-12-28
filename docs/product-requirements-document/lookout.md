@@ -308,19 +308,29 @@ The operator can see which programs systemd runs on the Host outside Docker, and
 1. As the operator, I see every Host Service that is running, and any that failed, without signing in over SSH.
 2. As the operator, I stop a Host Service I don't need right now, and start it again from the same place.
 3. As the operator, I can't stop something the Host, Docker or my own way back in depends on.
+4. As the operator, I open one Host Service to see what it has used, whether it is short of anything, what it is and why it failed.
 
 ### 15.2 Functional
 
 - **SVC-1 Page:** a **Services** item in the main navigation, after Docker, opens `/services`, headed "Host Services".
 - **SVC-2 What is listed:** running Host Services, failed ones, and those stopped through Lookout. Containers are never listed. A Host Service stopped through Lookout stays listed, with Start, until it runs again, including after Lookout restarts.
-- **SVC-3 Each row shows:** name, description, state, uptime, memory, CPU % and the Host Service Actions. Failed ones come first and are marked with an icon and words, not colour alone; the rest are alphabetical. A text filter matches name and description.
+- **SVC-3 Each row shows:** name, description, state, uptime, memory, CPU % and the Host Service Actions. Failed ones come first and are marked with an icon and words, not colour alone; the rest are alphabetical unless sorted otherwise (SVC-14). A text filter matches name and description.
 - **SVC-4 Refresh:** every 5 s while the page is open. Nothing is read when no one has it open.
 - **SVC-5 Host Service Actions:** Stop and Restart when running; Start when stopped or failed. Stop and Restart ask first; Start does not. Each shows progress, then success or a plain error.
 - **SVC-6 Sockets:** Stop also stops the sockets that would start the Host Service again, and Start brings them back.
 - **SVC-7 The confirmation says** which sockets and which other running Host Services would stop too, and that a stop lasts until the next boot.
 - **SVC-8 Protected Host Services** are listed with their actions disabled and the reason. The helper refuses them, and any action that would also stop one. `LOOKOUT_PROTECTED_SERVICES` adds to the fixed list and cannot shorten it.
 - **SVC-9 Without the helper** the page lists running Host Services with no actions, and a note says how to turn actions on and that failed ones are not shown. If the helper is configured but unreachable, the page says so and falls back to the same list.
-- **SVC-10 Not included:** force kill, enable and disable, logs (the journal can hold secrets), user services, timers, and Alerts or a header figure for failed Host Services.
+- **SVC-10 Not included:** force kill, enable and disable, logs (the journal can hold secrets), command lines (so can they), listening ports, charts over time, user services, timers, and Alerts or a header figure for failed Host Services.
+- **SVC-11 Its own page:** choosing a row, anywhere but its buttons, opens `/services/<name>`. An alias opens the same page. It refreshes every 5 s while open; what comes from unit files is read at most once a minute. It has five Widgets, and leaves out what is unset or unknown:
+  - **Failure**, for a failed one, with the helper: why, and its exit code or signal.
+  - **Now:** uptime, CPU and memory, and with the helper systemd's exact state and how often it restarted it.
+  - **Usage** since it started: most memory at once, swap, read from and written to discs, tasks now and at most.
+  - **Health:** kills for want of memory, its memory and task limits, and pressure over the last minute when there is any.
+  - **About:** whether it starts at boot (Yes, No, or When something needs it), when it is restarted, who it runs as, its Debian package, unit file and documentation.
+- **SVC-12 Actions there** are those of its row, asked and refused the same way. A Host Service that is installed but not on the list has a page with About only, and no Start: the page starts nothing the list could not.
+- **SVC-13 Warnings:** a row and its page say, in amber with a shape and words, when a running Host Service had a process killed for want of memory since it started, or uses 90% or more of its own memory limit. They send no Alert.
+- **SVC-14 Sorting:** the list sorts by name, CPU or memory, with failed ones first in each. The browser remembers the choice.
 
 ### 15.3 Non-functional
 

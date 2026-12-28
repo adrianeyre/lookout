@@ -66,7 +66,15 @@ if (process.env.LOOKOUT_E2E_SEED === '1') {
     ...cgroupFiles(`/system.slice/docker-${'a'.repeat(64)}.scope`),
     ...processFiles(4001, '/../cron.service', 5000, 'cron'),
     ...processFiles(4002, '/../ssh.service', 5000, 'sshd'),
-    'usr/lib/systemd/system/cron.service': '[Unit]\nDescription=Scheduled jobs\n',
+    'usr/lib/systemd/system/cron.service':
+      '[Unit]\nDescription=Scheduled jobs\nDocumentation=man:cron(8) https://cron.example/\n[Service]\nRestart=on-failure\n[Install]\nWantedBy=multi-user.target\n',
+    'usr/lib/systemd/system/default.target': '[Unit]\nRequires=multi-user.target\n',
+    'usr/lib/systemd/system/multi-user.target': '[Unit]\n',
+    'etc/systemd/system/multi-user.target.wants/cron.service': '',
+    'sys/fs/cgroup/system.slice/cron.service/memory.peak': '9000000\n',
+    'sys/fs/cgroup/system.slice/cron.service/memory.max': '3500000\n',
+    'sys/fs/cgroup/system.slice/cron.service/memory.events': 'oom_kill 0\n',
+    'sys/fs/cgroup/system.slice/cron.service/pids.current': '1\n',
     'usr/lib/systemd/system/ssh.service': '[Unit]\nDescription=OpenSSH server\n',
   };
   for (const [file, text] of Object.entries(systemd)) {
@@ -182,7 +190,17 @@ function seedHostServices() {
     description: 'Printing web page',
     relations: { Requires: ['print.service'] },
   });
-  bus.add('zfs-check.service', { description: 'Disc check', activeState: 'failed' });
+  bus.add('zfs-check.service', {
+    description: 'Disc check',
+    activeState: 'failed',
+    subState: 'failed',
+    service: {
+      NRestarts: { signature: 'u', value: 5 },
+      Result: { signature: 's', value: 'exit-code' },
+      ExecMainCode: { signature: 'i', value: 1 },
+      ExecMainStatus: { signature: 'i', value: 3 },
+    },
+  });
 }
 seedHostServices();
 bus.jobMs = 150;

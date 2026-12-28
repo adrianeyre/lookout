@@ -9,6 +9,7 @@ import {
   type HostService,
   type HostServiceAction,
   type HostServiceState,
+  type HostServiceSystemd,
 } from '@lookout/shared';
 
 export const MAX_REQUEST_BYTES = 32 * 1024;
@@ -24,8 +25,13 @@ export type HelperRequest =
   | { op: 'action'; action: HostServiceAction; name: string };
 
 /** A Host Service as the helper knows it. Lookout reads its memory and CPU from the cgroup. */
-export interface HelperService extends Omit<HostService, 'memoryBytes' | 'cpuPercent'> {
+export interface HelperService extends Omit<
+  HostService,
+  'memoryBytes' | 'cpuPercent' | 'warnings'
+> {
   cgroup: string | null;
+  /** Missing from a helper older than Lookout. */
+  systemd?: HostServiceSystemd;
 }
 
 export type HelperErrorCode =

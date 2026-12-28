@@ -14,6 +14,7 @@ function service(name: string, overrides: Partial<HostService> = {}): HostServic
     startedAt: NOW - (3 * 3600 + 5 * 60) * 1000 - 500,
     memoryBytes: 12 * 1024 ** 2,
     cpuPercent: 1.5,
+    warnings: [],
     sockets: [],
     alsoStops: [],
     alsoRestarts: [],
@@ -111,6 +112,54 @@ describe('ServicesPage', () => {
     expect(screen.getByTestId('services-count').textContent).toBe('Showing 1 of 2 Host Services');
     await userEvent.type(filter, 'x');
     expect(screen.getByTestId('services-empty').textContent).toBe('No Host Services match.');
+  });
+
+  it('links each to its own page, apart from its buttons', async () => {
+    serve(snapshot([service('cron')]));
+    render(<ServicesPage />);
+    const link = within(await row('cron')).getByRole('link', { name: 'cron' });
+    expect(link.getAttribute('href')).toBe('/services/cron.service');
+    expect(within(link).queryByRole('button')).toBeNull();
+  });
+
+  it('sorts by CPU or memory with failed ones still first, and remembers it', async () => {
+    serve(
+      snapshot([
+        service('broken', { ...down, state: 'failed' }),
+        service('a', { cpuPercent: null, memoryBytes: 5 }),
+        service('b', { cpuPercent: 1, memoryBytes: 9 }),
+        service('c', { cpuPercent: 7, memoryBytes: 1 }),
+      ]),
+    );
+    const names = () => screen.getAllByTestId('service-name').map((e) => e.textContent);
+    const { unmount } = render(<ServicesPage />);
+    await row('a');
+    const sort = screen.getByLabelText('Sort by');
+    expect(names()).toEqual(['broken', 'a', 'b', 'c']);
+    await userEvent.selectOptions(sort, 'Memory');
+    expect(names()).toEqual(['broken', 'b', 'a', 'c']);
+    await userEvent.selectOptions(sort, 'CPU');
+    expect(names()).toEqual(['broken', 'c', 'b', 'a']);
+    unmount();
+    render(<ServicesPage />);
+    await row('a');
+    expect(names()).toEqual(['broken', 'c', 'b', 'a']);
+  });
+
+  it('warns in words of one that ran out of memory or is near its limit', async () => {
+    serve(
+      snapshot([
+        service('cron'),
+        service('big', { warnings: ['out-of-memory', 'near-memory-limit'] }),
+      ]),
+    );
+    render(<ServicesPage />);
+    const badges = within(await row('big')).getAllByTestId('service-warning');
+    expect(badges.map((e) => e.textContent)).toEqual([
+      '▲Ran out of memory',
+      '▲Near its memory limit',
+    ]);
+    expect(within(await row('cron')).queryByTestId('service-warning')).toBeNull();
   });
 
   it('shows a hostile name and description as text', async () => {

@@ -51,6 +51,16 @@ Reviewed: 27 December 2026, at the commit that adds this file. The probes ran on
 - **A change between the check and the action.** The helper reads a unit's dependencies, then asks systemd. Someone who changes unit files in that moment could get past the check, but only root can.
 - **A compromised Lookout can keep the helper busy** by holding its 16 connections. That only stops Lookout's own actions.
 
+## Since this review: a page for each Host Service
+
+`/services/<name>` and `GET /api/host-services/<name>` were added after v1.14. The probes on a real systemd have **not** been run again for them; the evidence is unit tests and the next pen-test round covers the rest.
+
+- **No new operation.** The helper still takes only `list` and `action`. Each answer in the list gains systemd's exact state, the restart count and, for a failed one, why. They are read one named property at a time, never with `GetAll` on the service, which would include `Environment` and `ExecStart` (`says why one failed and how often it was restarted, asking for nothing else of it`).
+- **Unit files are read, and can hold secrets.** Only an exact list of settings is kept from one, so `Environment=` and `ExecStart=` never leave the reader (`keeps nothing else from the file`, `none of the unit file's secrets`).
+- **The name in the URL picks a file.** It must be a valid Host Service name, which allows no slash, and is only looked for in systemd's folders. Links are followed as Host paths and never outside the Host root (`never outside the Host`).
+- **Documentation links** are links only when they are `http` or `https` (`links only web addresses in the documentation`).
+- **Nothing more can be started from it.** Start is not offered for one that is only installed (`never offers Start for one the list does not have`). What the API accepts is unchanged, and is the first accepted risk above.
+
 ## How to repeat this review
 
 ```sh

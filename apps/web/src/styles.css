@@ -3546,6 +3546,34 @@ tr.hl[data-highlight='on'] {
   grid-template-columns: minmax(0, 3fr) minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 2fr);
 }
 
+/* The whole row opens the Host Service's page: its link covers it, and the buttons sit above. */
+.service {
+  position: relative;
+}
+
+.service__link::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.service:has(.service__link:hover) {
+  background: var(--color-surface-muted);
+}
+
+.service__link:focus-visible {
+  outline: none;
+}
+
+.service__link:focus-visible::after {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
+}
+
+.row--warned {
+  border-inline-start-color: var(--color-warn);
+}
+
 .service__description {
   font-size: 0.85rem;
   overflow-wrap: anywhere;
@@ -3553,6 +3581,8 @@ tr.hl[data-highlight='on'] {
 
 .service__actions {
   display: grid;
+  position: relative;
+  z-index: 1;
   gap: var(--space-1);
   min-inline-size: 0;
 }

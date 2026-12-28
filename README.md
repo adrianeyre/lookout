@@ -33,7 +33,7 @@ Website: [lookout.adrianeyre.co.uk](https://lookout.adrianeyre.co.uk) · Reposit
 - **Websites:** every Hosted Site the Host serves (found from Traefik labels, a `lookout.url` label or `LOOKOUT_SITES`), checked every minute: up, slow or down, the status code, response time, TLS certificate expiry, and the state of the Container behind it. Down sites and certificates about to expire are **Flagged**.
 - **Not monitored hint:** running Containers that publish a port but have no `lookout.url` label or Traefik router are listed under the Websites page, with how to add the label, so a web app never silently goes unchecked.
 - **Software:** notable software installed on the Host and the versions it runs (OS, kernel, every Node from nvm with its npm and pnpm, Python, git, gh, OpenSSH, snapd, ufw, and any dpkg package you add), with sshd's running state, ufw's enabled state, and an **update available** badge when apt's package lists offer a newer version. Read from the Host's files, never by running anything on it. Docker is left to the Docker page.
-- **Host Services:** the programs systemd runs on the Host outside Docker, with state, uptime, memory and CPU. An optional helper adds the ones that failed, and Stop, Start and Restart, but never for what the Host, Docker or your own way back in depends on. See [Host Services](#host-services).
+- **Host Services:** the programs systemd runs on the Host outside Docker, with state, uptime, memory and CPU, and a page for each with what it has used, its limits, whether it starts at boot and more. An optional helper adds the ones that failed, and Stop, Start and Restart, but never for what the Host, Docker or your own way back in depends on. See [Host Services](#host-services).
 - **Site Stats:** each Hosted Site's visitors, page views, bots, status codes and response times from your reverse proxy's access logs, plus uptime, certificate expiry, and its disk and Docker space, kept as daily totals for 90 days and drawn as charts on its own page. The Host page adds Docker's disk usage, with what could be reclaimed.
 - **Container Actions with guard-rails:** start, stop and restart (with confirmation), and remove stopped Containers (type the name to confirm). Lookout never touches its own Container, never removes volumes and never force-removes. There is deliberately no shell.
 - **Largest folders.** The ten folders using the most disc space, anywhere on the Host, as a pie chart and a list, each with a bar of its share of its disc. Scanned gently every 6 hours, or when you ask; folders Lookout cannot read are counted and named as left out.
@@ -177,6 +177,17 @@ The **Software** page lists notable software installed on the Host and the versi
 ## Host Services
 
 The **Services** page lists the programs systemd runs on the Host outside Docker, each with its description, state, uptime, memory and CPU (of one core, as for Containers), and refreshes every 5 seconds while it is open. This needs nothing more than the default install: everything is read through the read-only `/host` mount. It needs a Host with systemd and cgroup v2, which current Debian, Ubuntu, Fedora and Raspberry Pi OS have. A value the Host does not give is shown as unknown: Raspberry Pi OS, for one, leaves memory accounting off unless its kernel is told otherwise.
+
+Sort it by name, CPU or memory. An amber warning marks a Host Service that had a process killed for want of memory since it started, or that uses 90% or more of its own memory limit.
+
+**Choose a row to open that Host Service's own page:**
+
+- **Usage** since it started: the most memory at once, swap, what it read from and wrote to discs, and its tasks.
+- **Health:** kills for want of memory, its memory and task limits, and how long it waited for CPU, memory or discs in the last minute.
+- **About:** whether it starts at boot (or only when something needs it), when systemd restarts it, the user it runs as, its Debian package, unit file and documentation.
+- **With the helper:** why it failed with its exit code or signal, systemd's exact state, how often systemd restarted it, and the same Stop, Start and Restart.
+
+What is unset or unknown is left out. Lookout never shows a Host Service's command line, environment or log, which can hold secrets.
 
 ### Stop, Start and Restart
 
@@ -411,6 +422,10 @@ These come from the [screenshot harness](apps/web/screenshots/), which renders t
 
 <p>
   <img src="docs/images/services-dark-desktop.png" alt="The Services page: a failed Host Service first, then running and stopped ones by name, each with its description, state, uptime, CPU and memory, and Stop, Restart or Start buttons." width="100%" />
+</p>
+
+<p>
+  <img src="docs/images/service-light-desktop.png" alt="One Host Service's page: its state, uptime, CPU and memory, what it has used since it started, its limits, and whether it starts at boot, the user it runs as, its package, unit file and documentation." width="100%" />
 </p>
 
 <p>

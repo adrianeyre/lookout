@@ -112,7 +112,7 @@ export function Stat({
 }: {
   label: string;
   value: ReactNode;
-  testId?: string;
+  testId?: string | undefined;
   /** Links it to the chart line it stands for (highlightProps). */
   linked?: HighlightProps;
 }) {

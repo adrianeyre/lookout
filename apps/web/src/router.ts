@@ -9,6 +9,7 @@ export type Route =
   | { name: 'websites' }
   | { name: 'site'; id: string }
   | { name: 'services' }
+  | { name: 'service'; id: string }
   | { name: 'software' }
   | { name: 'settings' }
   | { name: 'login' };
@@ -34,6 +35,11 @@ export function containerPath(id: string): string {
 /** The Site Stats page of one Hosted Site, by its ID. */
 export function sitePath(id: string): string {
   return `/websites/${encodeURIComponent(id)}`;
+}
+
+/** One Host Service's own page, by systemd's name for it. */
+export function servicePath(name: string): string {
+  return `/services/${encodeURIComponent(name)}`;
 }
 
 /**
@@ -69,6 +75,14 @@ export function routeFor(location: string): Route | null {
   if (container) {
     try {
       return { name: 'container', id: decodeURIComponent(container[1]!) };
+    } catch {
+      return null;
+    }
+  }
+  const service = /^\/services\/([^/]+)$/.exec(path);
+  if (service) {
+    try {
+      return { name: 'service', id: decodeURIComponent(service[1]!) };
     } catch {
       return null;
     }

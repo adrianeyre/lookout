@@ -43,6 +43,8 @@ export interface FakeUnit {
   relations: Partial<Record<Relation, string[]>>;
   properties: Record<string, Variant>;
   cgroup: string;
+  /** Properties only a service has, such as NRestarts. */
+  service: Record<string, Variant>;
 }
 
 export interface FakeJob {
@@ -93,6 +95,12 @@ export class FakeSystemBus {
       activeSince: running ? Date.now() - 3_600_000 : 0,
       properties: {},
       cgroup: `/system.slice/${id}`,
+      service: {
+        NRestarts: { signature: 'u', value: 0 },
+        Result: text('success'),
+        ExecMainCode: { signature: 'i', value: 0 },
+        ExecMainStatus: { signature: 'i', value: 0 },
+      },
       ...unit,
       relations: { ...unit.relations },
     };
@@ -192,7 +200,11 @@ export class FakeSystemBus {
       case 'org.freedesktop.DBus.Properties.Get': {
         this.calls.push('Get');
         const unit = [...this.units.values()].find((u) => unitPath(u.id) === call.path);
-        return reply('v', text(unit?.cgroup ?? ''));
+        const property = body[1]!;
+        if (property === 'ControlGroup') return reply('v', text(unit?.cgroup ?? ''));
+        const value = unit?.service[property];
+        if (value) return reply('v', value);
+        return error('org.freedesktop.DBus.Error.UnknownProperty', `No property ${property}`);
       }
     }
     this.calls.push(call.member ?? '');

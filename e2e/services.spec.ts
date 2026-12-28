@@ -87,6 +87,49 @@ test.describe('Services page', () => {
     await expect(dialog.getByTestId('service-dialog-sockets')).toContainText('print.socket');
   });
 
+  test('opens a Host Service’s own page from anywhere on its row, and acts on it there', async ({
+    page,
+  }) => {
+    await openServices(page);
+    await expect(row(page, 'cron').getByTestId('service-warning')).toContainText(
+      'Near its memory limit',
+    );
+    // Not on the name: the whole row opens it, except the buttons.
+    await row(page, 'cron').click();
+    await expect(page).toHaveURL(/\/services\/cron\.service$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'cron' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Services', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByTestId('service-boot')).toHaveText('Yes');
+    await expect(page.getByTestId('service-restart-policy')).toHaveText('When it fails');
+    await expect(page.getByTestId('service-docs').getByRole('link')).toHaveAttribute(
+      'href',
+      'https://cron.example/',
+    );
+    await expect(page.getByTestId('service-memory-peak')).toContainText('8.58 MiB');
+    await expect(page.getByTestId('service-failure')).toHaveCount(0);
+
+    await page.getByTestId('service-stop').click();
+    await page.getByTestId('service-confirm').click();
+    await expect(page.getByTestId('service-action-status')).toHaveText('Stopped cron.');
+    await expect(page.getByTestId('service-not-running')).toHaveText('It is not running.');
+    await page.getByTestId('service-start').click();
+    await expect(page.getByTestId('service-state')).toHaveText('running');
+    await page.getByRole('link', { name: 'All Host Services' }).click();
+    await expect(page).toHaveURL(/\/services$/);
+  });
+
+  test('says why one failed, and when there is no such Host Service', async ({ page }) => {
+    await login(page);
+    await page.goto('/services/zfs-check.service');
+    await expect(page.getByTestId('service-failure-why')).toHaveText('It ended with an error');
+    await expect(page.getByTestId('service-restarts')).toHaveText('5 times');
+    await page.goto('/services/nothing.service');
+    await expect(page.getByTestId('service-error')).toHaveText('No such Host Service');
+  });
+
   test('offers nothing that works on a Protected Host Service, and says why', async ({ page }) => {
     await openServices(page);
     const ssh = row(page, 'ssh');
@@ -111,6 +154,13 @@ test.describe('Services page', () => {
       await page.keyboard.press('Escape');
       await showWholePage(page);
       expect(await accessibilityProblems(page)).toEqual([]);
+      for (const name of ['cron', 'zfs-check']) {
+        await page.goto(`/services/${name}.service`);
+        await expect(page.getByTestId('service-now')).toBeVisible();
+        await showWholePage(page);
+        expect(await overflow(page)).toBeLessThanOrEqual(0);
+        expect(await accessibilityProblems(page)).toEqual([]);
+      }
     });
   }
 
