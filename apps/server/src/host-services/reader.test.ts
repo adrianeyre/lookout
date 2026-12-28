@@ -57,7 +57,7 @@ describe('memory and CPU', () => {
     );
     // The first pair of samples is taken at one time here, so there is no CPU figure yet.
     expect(await r.usage([cron])).toEqual(
-      new Map([[cron, { memoryBytes: 3000, cpuPercent: null }]]),
+      new Map([[cron, { memoryBytes: 3000, cpuPercent: null, warnings: [] }]]),
     );
     const stat = path.join(root, 'sys/fs/cgroup', cron, 'cpu.stat');
     now += 5000;
@@ -81,8 +81,85 @@ describe('memory and CPU', () => {
       '/system.slice/b.service',
       '/../../..',
     ]);
-    const unknown = { memoryBytes: null, cpuPercent: null };
+    const unknown = { memoryBytes: null, cpuPercent: null, warnings: [] };
     expect([...usage.values()]).toEqual([unknown, unknown]);
+  });
+});
+
+describe('warnings', () => {
+  const service = '/system.slice/a.service';
+  const folder = `sys/fs/cgroup${service}`;
+  const warnings = async (files: Record<string, string>) =>
+    (
+      await (
+        await reader({ ...cgroupFiles(service, { memory: 900 }), ...files })
+      ).reader.usage([service])
+    ).get(service)!.warnings;
+
+  it('are given for a kill for want of memory, and from 90% of its own limit', async () => {
+    expect(await warnings({ [`${folder}/memory.max`]: 'max\n' })).toEqual([]);
+    expect(await warnings({ [`${folder}/memory.max`]: '1001\n' })).toEqual([]);
+    expect(await warnings({ [`${folder}/memory.max`]: '1000\n' })).toEqual(['near-memory-limit']);
+    expect(await warnings({ [`${folder}/memory.events`]: 'oom 1\noom_kill 0\n' })).toEqual([]);
+    expect(await warnings({ [`${folder}/memory.events`]: 'oom 1\noom_kill 2\n' })).toEqual([
+      'out-of-memory',
+    ]);
+  });
+});
+
+describe('one service’s own figures', () => {
+  const service = '/system.slice/a.service';
+  const folder = `sys/fs/cgroup${service}`;
+
+  it('come from its cgroup, counting each disc once and no layer above it', async () => {
+    const { root, reader: r } = await reader({
+      [`${folder}/memory.peak`]: '7000\n',
+      [`${folder}/memory.swap.current`]: '0\n',
+      [`${folder}/memory.max`]: '9000\n',
+      [`${folder}/memory.events`]: 'oom_kill 3\n',
+      [`${folder}/pids.current`]: '2\n',
+      [`${folder}/pids.peak`]: '5\n',
+      [`${folder}/pids.max`]: 'max\n',
+      [`${folder}/cpu.pressure`]: 'some avg10=9.00 avg60=1.25 avg300=0.00 total=5\n',
+      [`${folder}/io.stat`]:
+        '259:0 rbytes=100 wbytes=20 rios=1\n252:0 rbytes=100 wbytes=20\n7:1 rbytes=40 wbytes=0\n8:0 rbytes=1 wbytes=2\n',
+      'sys/devices/nvme0n1/size': '1',
+      'sys/devices/dm-0/slaves/nvme0n1p3': '',
+      'sys/devices/loop1/size': '1',
+    });
+    await mkdir(path.join(root, 'sys/dev/block'), { recursive: true });
+    for (const [device, name] of [
+      ['259:0', 'nvme0n1'],
+      ['252:0', 'dm-0'],
+      ['7:1', 'loop1'],
+    ]) {
+      await symlink(`../../devices/${name}`, path.join(root, 'sys/dev/block', device!));
+    }
+    expect(await r.detail(service)).toEqual({
+      usage: {
+        memoryPeakBytes: 7000,
+        swapBytes: 0,
+        readBytes: 101,
+        writtenBytes: 22,
+        tasks: 2,
+        tasksPeak: 5,
+      },
+      health: {
+        outOfMemoryKills: 3,
+        memoryLimitBytes: 9000,
+        taskLimit: null,
+        pressure: { cpu: 1.25, memory: null, io: null },
+      },
+    });
+  });
+
+  it('are unknown when the Host does not give them, or for a path outside the cgroups', async () => {
+    const { reader: r } = await reader({ secret: '1' });
+    for (const cgroup of [service, '/../../..']) {
+      const { usage, health } = await r.detail(cgroup);
+      expect(new Set(Object.values(usage))).toEqual(new Set([null]));
+      expect(health.memoryLimitBytes).toBeNull();
+    }
   });
 });
 

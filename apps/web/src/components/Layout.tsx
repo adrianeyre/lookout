@@ -42,16 +42,18 @@ export function Layout({ page, children }: { page: PageName; children: ReactNode
     () => ({ items: widgetItems, setItems: setWidgetItems }),
     [widgetItems],
   );
-  // A Container's detail view belongs to the Containers section, a Site Stats page to Websites,
-  // and the Disc folders and Memory pages to the Host.
+  // A Container's detail view belongs to the Containers section, a Site Stats page to Websites, a
+  // Host Service's page to Services, and the Disc folders and Memory pages to the Host.
   const section =
     page === 'container'
       ? 'containers'
       : page === 'site'
         ? 'websites'
-        : page === 'folders' || page === 'memory'
-          ? 'host'
-          : page;
+        : page === 'service'
+          ? 'services'
+          : page === 'folders' || page === 'memory'
+            ? 'host'
+            : page;
   return (
     <WidgetsMenuContext.Provider value={widgetsMenu}>
       <div className="shell">

@@ -2,6 +2,7 @@
  * What the helper asks of systemd over D-Bus, and all it ever asks: list and read units, and
  * StartUnit, StopUnit and RestartUnit. It has no way to enable, disable, mask or edit one.
  */
+import type { HostServiceFailure } from '@lookout/shared';
 import { DBUS_NAME, DBusConnection } from './dbus.ts';
 
 const NAME = 'org.freedesktop.systemd1';
@@ -9,6 +10,11 @@ const PATH = '/org/freedesktop/systemd1';
 const MANAGER = 'org.freedesktop.systemd1.Manager';
 const UNIT = 'org.freedesktop.systemd1.Unit';
 const SERVICE = 'org.freedesktop.systemd1.Service';
+
+/** How a process ended (sigaction(2)): it exited, a signal killed it, or it also left a dump. */
+const CLD_EXITED = 1;
+const CLD_KILLED = 2;
+const CLD_DUMPED = 3;
 
 /** The dependencies the helper follows, by systemd's names for them. */
 const RELATIONS = [
@@ -118,15 +124,45 @@ export class Systemd {
 
   /** The cgroup a service runs in, such as `/system.slice/cron.service`, or null. */
   async cgroup(id: string): Promise<string | null> {
+    const value = await this.#serviceProperty(id, 'ControlGroup');
+    return typeof value === 'string' && value !== '' ? value : null;
+  }
+
+  /** How often systemd has restarted a service by itself, or null. */
+  async restarts(id: string): Promise<number | null> {
+    const value = await this.#serviceProperty(id, 'NRestarts');
+    return typeof value === 'number' ? value : null;
+  }
+
+  /** Why a failed service failed. */
+  async failure(id: string): Promise<HostServiceFailure> {
+    const [result, code, status] = await Promise.all([
+      this.#serviceProperty(id, 'Result'),
+      this.#serviceProperty(id, 'ExecMainCode'),
+      this.#serviceProperty(id, 'ExecMainStatus'),
+    ]);
+    const ended = typeof status === 'number' ? status : null;
+    return {
+      result: typeof result === 'string' ? result : '',
+      exitCode: code === CLD_EXITED ? ended : null,
+      signal: code === CLD_KILLED || code === CLD_DUMPED ? ended : null,
+    };
+  }
+
+  /**
+   * One property of a service. Never all of them: they include its environment and command,
+   * which can hold secrets.
+   */
+  async #serviceProperty(id: string, property: string): Promise<unknown> {
     const [value] = await this.#bus.call({
       destination: NAME,
       path: unitPath(id),
       interface: 'org.freedesktop.DBus.Properties',
       member: 'Get',
       signature: 'ss',
-      body: [SERVICE, 'ControlGroup'],
+      body: [SERVICE, property],
     });
-    return typeof value === 'string' && value !== '' ? value : null;
+    return value;
   }
 
   /**

@@ -105,6 +105,9 @@ class Writer {
       case 'u':
         this.uint32(value as number);
         return;
+      case 'i':
+        this.uint32((value as number) >>> 0);
+        return;
       case 't': {
         this.align(8);
         const part = Buffer.alloc(8);

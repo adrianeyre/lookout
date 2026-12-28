@@ -233,6 +233,11 @@ export class HostServicesHelper {
       alsoRestarts: [],
       protected: own !== null,
       refused: {},
+      systemd: {
+        subState: unit.subState,
+        restarts: state === 'stopped' ? null : await systemd.restarts(unit.id).catch(() => null),
+        failure: state === 'failed' ? await systemd.failure(unit.id).catch(() => null) : null,
+      },
     };
     if (own !== null) {
       service.refused = Object.fromEntries(HOST_SERVICE_ACTIONS.map((action) => [action, own]));

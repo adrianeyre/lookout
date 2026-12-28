@@ -7,8 +7,10 @@ import type { FastifyInstance } from 'fastify';
 import {
   HOST_SERVICES_PATH,
   hostServiceActionPath,
+  hostServiceDetailPath,
   type HostServiceAction,
   type HostServiceActionResult,
+  type HostServiceDetail,
   type HostServicesSnapshot,
 } from '@lookout/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -113,6 +115,8 @@ async function start({
       expect(response.statusCode).toBe(200);
       return response.json<HostServicesSnapshot>();
     },
+    detail: (name: string) =>
+      instance.inject({ url: hostServiceDetailPath(name), headers: { cookie } }),
     act: (name: string, action: string, headers: Record<string, string> = {}) =>
       instance.inject({
         method: 'POST',
@@ -193,6 +197,84 @@ describe('GET /api/host-services', () => {
     await get();
     expect(slices()).toBe(once * 2);
     read.mockRestore();
+  });
+});
+
+describe('GET /api/host-services/:name', () => {
+  const files = {
+    ...HOST_FILES,
+    'sys/fs/cgroup/system.slice/cron.service/pids.current': '3\n',
+    'usr/lib/systemd/system/cron.service':
+      '[Unit]\nDescription=Cron from its file\n[Service]\nRestart=on-failure\nEnvironment=TOKEN=never-read\nExecStart=/bin/cron --key=never-read\n[Install]\nWantedBy=multi-user.target\n',
+    'usr/lib/systemd/system/spare.service': '[Unit]\nDescription=Installed, not running\n',
+    'usr/lib/systemd/system/default.target': '[Unit]\n',
+    'var/lib/dpkg/info/cron.list': '/.\n/usr/lib/systemd/system/cron.service\n',
+  };
+
+  it('needs a session', async () => {
+    await start();
+    const response = await app!.inject({ url: hostServiceDetailPath('cron.service') });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('without a helper, gives what the Host root says, and none of the unit file’s secrets', async () => {
+    const response = await (await start({ socket: null, files })).detail('cron.service');
+    expect(response.statusCode).toBe(200);
+    expect(response.json<HostServiceDetail>()).toMatchObject({
+      service: { name: 'cron.service', state: 'running', memoryBytes: 5000 },
+      listed: true,
+      helper: 'off',
+      usage: { tasks: 3, tasksPeak: null },
+      health: { outOfMemoryKills: null },
+      about: {
+        restart: 'on-failure',
+        user: 'root',
+        startsAtBoot: 'no',
+        package: 'cron',
+        unitFile: '/usr/lib/systemd/system/cron.service',
+      },
+      systemd: null,
+    });
+    expect(response.body).not.toContain('never-read');
+  });
+
+  it('with the helper, adds why one failed', async () => {
+    bus.add('zeta.service', {
+      activeState: 'failed',
+      subState: 'failed',
+      service: {
+        Result: { signature: 's', value: 'exit-code' },
+        ExecMainCode: { signature: 'i', value: 1 },
+        ExecMainStatus: { signature: 'i', value: 2 },
+      },
+    });
+    const response = await (await start({ files })).detail('zeta.service');
+    expect(response.json<HostServiceDetail>()).toMatchObject({
+      service: { state: 'failed' },
+      helper: 'ok',
+      usage: null,
+      about: null,
+      systemd: { failure: { result: 'exit-code', exitCode: 2 } },
+    });
+  });
+
+  it('answers for one only installed, which is not on the list', async () => {
+    const response = await (await start({ files })).detail('spare.service');
+    expect(response.json<HostServiceDetail>()).toMatchObject({
+      service: { description: 'Installed, not running', state: 'stopped' },
+      listed: false,
+      usage: null,
+      about: { unitFile: '/usr/lib/systemd/system/spare.service' },
+    });
+  });
+
+  it('answers 404 for a name there is none of, or that is not one', async () => {
+    const { detail } = await start({ files });
+    for (const name of ['gone.service', 'default.target', '../cron.service', 'x'.repeat(9000)]) {
+      const response = await detail(name);
+      expect(response.statusCode, name).toBe(404);
+      expect(response.json()).toEqual({ error: 'No such Host Service' });
+    }
   });
 });
 

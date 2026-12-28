@@ -60,8 +60,40 @@ describe('listing', () => {
       alsoRestarts: [],
       protected: false,
       refused: {},
+      systemd: { subState: 'running', restarts: 0, failure: null },
     });
     expect(services.get('broken.service')).toMatchObject({ state: 'failed', startedAt: null });
+  });
+
+  it('says why one failed and how often it was restarted, asking for nothing else of it', async () => {
+    const failed = (code: number, status: number, result: string) => ({
+      NRestarts: { signature: 'u', value: 5 },
+      Result: { signature: 's', value: result },
+      ExecMainCode: { signature: 'i', value: code },
+      ExecMainStatus: { signature: 'i', value: status },
+      Environment: { signature: 'as', value: ['TOKEN=never-read'] },
+    });
+    const down = { activeState: 'failed', subState: 'failed' };
+    bus.add('exits.service', { ...down, service: failed(1, 203, 'exit-code') });
+    bus.add('killed.service', { ...down, service: failed(2, 9, 'signal') });
+    bus.add('early.service', { ...down, service: failed(0, 0, 'resources') });
+    bus.add('bare.service', { ...down, service: {} });
+    const services = await list();
+    const systemd = (name: string) => services.get(name)!.systemd;
+    expect(systemd('exits.service')).toEqual({
+      subState: 'failed',
+      restarts: 5,
+      failure: { result: 'exit-code', exitCode: 203, signal: null },
+    });
+    expect(systemd('killed.service')!.failure).toEqual({
+      result: 'signal',
+      exitCode: null,
+      signal: 9,
+    });
+    expect(systemd('early.service')!.failure).toMatchObject({ exitCode: null, signal: null });
+    // What systemd does not say is unknown, and the list still works.
+    expect(systemd('bare.service')).toEqual({ subState: 'failed', restarts: null, failure: null });
+    expect(JSON.stringify([...services.values()])).not.toContain('never-read');
   });
 
   it('says which are protected and why, and what else would stop with one', async () => {

@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { readFile, readdir, realpath, stat, statfs } from 'node:fs/promises';
+import { readFile, readdir, readlink, realpath, stat, statfs } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
 
@@ -58,6 +58,20 @@ export class HostRoot {
   async readDirOrNull(hostPath: string): Promise<string[] | null> {
     try {
       return await readdir(await this.resolve(hostPath));
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Where a link on the Host points, as written there, or null if it is not a link. Nothing is
+   * read through it: an absolute one means a Host path, which the caller must come back here for.
+   */
+  async readLinkOrNull(hostPath: string): Promise<string | null> {
+    try {
+      const full = this.path(hostPath);
+      const folder = await this.resolve(path.relative(this.root, path.dirname(full)));
+      return await readlink(path.join(folder, path.basename(full)));
     } catch {
       return null;
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { containerPath, folderPath, routeFor, sitePath } from './router.ts';
+import { containerPath, folderPath, routeFor, servicePath, sitePath } from './router.ts';
 
 describe('routeFor', () => {
   it('maps every page', () => {
@@ -8,6 +8,12 @@ describe('routeFor', () => {
     expect(routeFor('/login')).toEqual({ name: 'login' });
     expect(routeFor('/websites')).toEqual({ name: 'websites' });
     expect(routeFor('/services')).toEqual({ name: 'services' });
+    expect(routeFor(servicePath('a\\x2db@c.service'))).toEqual({
+      name: 'service',
+      id: 'a\\x2db@c.service',
+    });
+    expect(routeFor('/services/a/b')).toBeNull();
+    expect(routeFor('/services/%zz')).toBeNull();
     expect(routeFor('/software')).toEqual({ name: 'software' });
     expect(routeFor('/software/')).toEqual({ name: 'software' });
     expect(routeFor('/settings')).toEqual({ name: 'settings' });

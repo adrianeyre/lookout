@@ -1,26 +1,33 @@
 import { useState } from 'react';
 import {
   HOST_SERVICES_PATH,
-  hostServiceActionPath,
   type HostService,
   type HostServiceAction,
-  type HostServiceActionResult,
   type HostServicesHelper,
   type HostServicesSnapshot,
   type HostServiceState,
 } from '@lookout/shared';
-import { postJson } from '../api.ts';
 import {
   ActionStatus,
-  ConfirmHostServiceDialog,
   HostServiceActions,
+  useHostServiceAction,
   type ActionProgress,
 } from '../components/HostServiceActions.tsx';
+import { Link } from '../components/Link.tsx';
 import { REPO_URL } from '../components/footer/content.tsx';
 import { formatBytes, formatDuration, formatPercent } from '../format.ts';
 import { PageGrid } from '../grid/PageGrid.tsx';
 import { useNow } from '../hooks.ts';
-import { filterHostServices, shortName } from '../host-services.ts';
+import {
+  HOST_SERVICE_SORTS,
+  HOST_SERVICE_WARNINGS,
+  filterHostServices,
+  isHostServiceSort,
+  shortName,
+  sortHostServices,
+  type HostServiceSort,
+} from '../host-services.ts';
+import { servicePath } from '../router.ts';
 import { usePolledJson } from '../stats.ts';
 
 /** How often the page asks again while it is open and its tab is showing. */
@@ -28,7 +35,39 @@ export const SERVICES_POLL_MS = 5000;
 
 const HELP_URL = `${REPO_URL}#host-services`;
 
-function StateBadge({ state }: { state: HostServiceState }) {
+/** Where this browser remembers how the list is sorted. */
+const SORT_KEY = 'lookout.services.sort';
+
+function readSort(): HostServiceSort {
+  try {
+    const saved = localStorage.getItem(SORT_KEY);
+    return isHostServiceSort(saved) ? saved : 'name';
+  } catch {
+    return 'name';
+  }
+}
+
+function saveSort(sort: HostServiceSort) {
+  try {
+    localStorage.setItem(SORT_KEY, sort);
+  } catch {
+    // Not remembered, but still sorted for now.
+  }
+}
+
+/** What is worth a look, in amber, with a shape and words as well (PRD SVC-13). */
+export function WarningBadges({ service }: { service: HostService }) {
+  return service.warnings.map((warning) => (
+    <span key={warning} className="level level--warn" data-testid="service-warning">
+      <span className="level__icon" aria-hidden="true">
+        ▲
+      </span>
+      {HOST_SERVICE_WARNINGS[warning]}
+    </span>
+  ));
+}
+
+export function StateBadge({ state }: { state: HostServiceState }) {
   return (
     <span
       className={`state${state === 'stopped' ? '' : ` state--${state}`}`}
@@ -41,7 +80,7 @@ function StateBadge({ state }: { state: HostServiceState }) {
 }
 
 /** Why there are no actions, and what else is missing without the helper (PRD SVC-9). */
-function HelperNote({ helper }: { helper: HostServicesHelper }) {
+export function HelperNote({ helper }: { helper: HostServicesHelper }) {
   if (helper === 'ok') return null;
   const how = (
     <a href={HELP_URL} target="_blank" rel="noopener noreferrer">
@@ -90,15 +129,17 @@ function ServiceRow({
   const { state, startedAt, memoryBytes, cpuPercent } = service;
   return (
     <li
-      className={`row service${actions ? ' service--actions' : ''}${state === 'failed' ? ' row--flagged' : ''}`}
+      className={`row service${actions ? ' service--actions' : ''}${
+        state === 'failed' ? ' row--flagged' : service.warnings.length > 0 ? ' row--warned' : ''
+      }`}
       data-testid="service-row"
       data-name={service.name}
       data-state={state}
     >
       <div className="row__main">
-        <bdi className="row__name" data-testid="service-name">
-          {shortName(service.name)}
-        </bdi>
+        <Link className="row__name service__link" href={servicePath(service.name)}>
+          <bdi data-testid="service-name">{shortName(service.name)}</bdi>
+        </Link>
         <bdi className="service__description muted" data-testid="service-description">
           {service.description}
         </bdi>
@@ -110,6 +151,7 @@ function ServiceRow({
             Up {known(startedAt === null ? null : formatDuration((now - startedAt) / 1000))}
           </span>
         )}
+        <WarningBadges service={service} />
       </div>
       <div className="row__stats muted">
         {state === 'running' && (
@@ -151,11 +193,8 @@ export function HostServiceList({
   onSnapshot: (snapshot: HostServicesSnapshot) => void;
 }) {
   const [filter, setFilter] = useState('');
-  const [progress, setProgress] = useState<ActionProgress | null>(null);
-  const [confirming, setConfirming] = useState<{
-    action: 'stop' | 'restart';
-    service: HostService;
-  } | null>(null);
+  const [sort, setSort] = useState(readSort);
+  const { progress, choose, dialog } = useHostServiceAction(onSnapshot);
 
   if (snapshot.unavailable !== null) {
     return (
@@ -165,22 +204,8 @@ export function HostServiceList({
     );
   }
 
-  const run = async (name: string, action: HostServiceAction) => {
-    setConfirming(null);
-    setProgress({ name, action, state: 'pending' });
-    const result = await postJson<HostServiceActionResult>(hostServiceActionPath(name, action));
-    if (result.ok) {
-      onSnapshot(result.value.snapshot);
-      setProgress({ name, action, state: 'done' });
-    } else setProgress({ name, action, state: 'failed', error: result.message });
-  };
-  const choose = (service: HostService, action: HostServiceAction) => {
-    if (action === 'start') void run(service.name, action);
-    else setConfirming({ action, service });
-  };
-
   const { services, helper } = snapshot;
-  const shown = filterHostServices(services, filter);
+  const shown = sortHostServices(filterHostServices(services, filter), sort);
   const hasRow = shown.some((service) => service.name === progress?.name);
   return (
     <>
@@ -195,6 +220,24 @@ export function HostServiceList({
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           />
+        </label>
+        <label className="field">
+          <span className="field__label">Sort by</span>
+          <select
+            className="field__input"
+            value={sort}
+            onChange={(event) => {
+              const chosen = event.target.value as HostServiceSort;
+              setSort(chosen);
+              saveSort(chosen);
+            }}
+          >
+            {Object.entries(HOST_SERVICE_SORTS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
         </label>
       </form>
       <p className="muted" role="status" data-testid="services-count">
@@ -226,14 +269,7 @@ export function HostServiceList({
           ))}
         </ul>
       )}
-      {confirming && (
-        <ConfirmHostServiceDialog
-          action={confirming.action}
-          service={confirming.service}
-          onConfirm={() => void run(confirming.service.name, confirming.action)}
-          onCancel={() => setConfirming(null)}
-        />
-      )}
+      {dialog}
     </>
   );
 }

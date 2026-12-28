@@ -11,6 +11,7 @@ import type {
   ContainerSummary,
   HostSample,
   HostService,
+  HostServiceDetail,
   HostServicesSnapshot,
   ImagesSnapshot,
   LiveSettings,
@@ -967,6 +968,7 @@ const hostService = (
   startedAt: NOW - 12 * DAY - 5 * HOUR,
   memoryBytes: 24 * MiB,
   cpuPercent: 0.1,
+  warnings: [],
   sockets: [],
   alsoStops: [],
   alsoRestarts: [],
@@ -1014,4 +1016,36 @@ export const HOST_SERVICES: HostServicesSnapshot = {
       cpuPercent: 1.1,
     }),
   ],
+};
+
+/** One Host Service's own page. */
+export const HOST_SERVICE_DETAIL: HostServiceDetail = {
+  service: HOST_SERVICES.services.find(({ name }) => name === 'logbook.service')!,
+  listed: true,
+  helper: 'ok',
+  usage: {
+    memoryPeakBytes: 348 * MiB,
+    swapBytes: 0,
+    readBytes: 96 * MiB,
+    writtenBytes: 1210 * MiB,
+    tasks: 14,
+    tasksPeak: 22,
+  },
+  health: {
+    outOfMemoryKills: 0,
+    memoryLimitBytes: 512 * MiB,
+    taskLimit: 4096,
+    pressure: { cpu: 0, memory: 0, io: 1.4 },
+  },
+  about: {
+    startsAtBoot: 'yes',
+    restart: 'on-failure',
+    user: 'logbook',
+    temporaryUser: false,
+    package: 'logbook-sync',
+    unitFile: '/usr/lib/systemd/system/logbook.service',
+    documentation: ['man:logbook(8)', 'https://logbook.example/docs'],
+  },
+  systemd: { subState: 'running', restarts: 1, failure: null },
+  readAt: NOW,
 };

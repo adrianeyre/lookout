@@ -49,7 +49,7 @@ export interface WidgetPlacement extends Cell {
 
 /** The dashboard's pages that have a Grid. */
 export type GridPage =
-  'host' | 'containers' | 'container' | 'services' | 'websites' | 'site' | 'settings';
+  'host' | 'containers' | 'container' | 'services' | 'service' | 'websites' | 'site' | 'settings';
 
 export interface WidgetSpec {
   /** Unique across every page, such as "host.cpu". */
@@ -216,6 +216,43 @@ export const PAGE_WIDGETS: Readonly<Record<GridPage, readonly WidgetSpec[]>> = {
       initial: { x: 0, y: 0, w: 12, h: 48 },
       min: { w: 6, h: 12 },
       grows: LONG,
+    },
+  ],
+  service: [
+    {
+      id: 'service.failure',
+      title: 'Failure',
+      initial: { x: 0, y: 0, w: 12, h: 8 },
+      min: MIN,
+      grows: 40,
+    },
+    {
+      id: 'service.now',
+      title: 'Now',
+      initial: { x: 0, y: 8, w: 6, h: 11 },
+      min: MIN,
+      grows: 40,
+    },
+    {
+      id: 'service.usage',
+      title: 'Usage',
+      initial: { x: 6, y: 8, w: 6, h: 11 },
+      min: MIN,
+      grows: 40,
+    },
+    {
+      id: 'service.about',
+      title: 'About',
+      initial: { x: 0, y: 19, w: 6, h: 12 },
+      min: MIN,
+      grows: 60,
+    },
+    {
+      id: 'service.health',
+      title: 'Health',
+      initial: { x: 6, y: 19, w: 6, h: 12 },
+      min: MIN,
+      grows: 40,
     },
   ],
   websites: [

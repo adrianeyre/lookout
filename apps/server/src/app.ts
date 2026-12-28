@@ -45,6 +45,7 @@ import {
   type EnvValue,
   type FolderScan,
   type HostServiceActionResult,
+  type HostServiceDetail,
   type HostServicesSnapshot,
   type MemoryDetail,
   type HostedSite,
@@ -293,6 +294,7 @@ const PAGES = [
   '/websites',
   '/websites/:id',
   '/services',
+  '/services/:name',
   '/software',
   '/settings',
 ];
@@ -1112,6 +1114,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.post(`${SOFTWARE_PATH}/refresh`, async (): Promise<SoftwareSnapshot> => software.refresh());
 
   app.get(HOST_SERVICES_PATH, async (): Promise<HostServicesSnapshot> => hostServices.snapshot());
+
+  // One Host Service's own page. Its name only picks a unit file from systemd's folders, and
+  // isHostServiceName allows no slash, so it can reach nothing else.
+  app.get<{ Params: { name: string } }>(`${HOST_SERVICES_PATH}/:name`, async (request, reply) => {
+    const { name } = request.params;
+    const detail = isHostServiceName(name) ? await hostServices.detail(name) : null;
+    if (detail === null) {
+      return reply.code(404).send({ error: 'No such Host Service' } satisfies ApiError);
+    }
+    return detail satisfies HostServiceDetail;
+  });
 
   // Host Service Actions (ADR-0019). Lookout itself cannot change a Host Service: it asks the
   // helper, which decides what is protected. The Origin check above makes it CSRF-safe.

@@ -107,6 +107,8 @@ describe('authentication', () => {
         '/api/software',
         '/api/software/refresh',
         '/services',
+        '/services/:name',
+        '/api/host-services/:name',
         '/api/host-services',
         '/api/host-services/:name/:action',
       ]),

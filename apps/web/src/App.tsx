@@ -8,6 +8,7 @@ import { HostPage } from './pages/HostPage.tsx';
 import { MemoryPage } from './pages/MemoryPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
+import { ServicePage } from './pages/ServicePage.tsx';
 import { ServicesPage } from './pages/ServicesPage.tsx';
 import { SiteStatsPage } from './pages/SiteStatsPage.tsx';
 import { SoftwarePage } from './pages/SoftwarePage.tsx';
@@ -30,6 +31,8 @@ function Page({ route }: { route: DashboardRoute }) {
       return <ContainerDetailPage key={route.id} id={route.id} />;
     case 'services':
       return <ServicesPage />;
+    case 'service':
+      return <ServicePage key={route.id} name={route.id} />;
     case 'websites':
       return <WebsitesPage />;
     case 'site':

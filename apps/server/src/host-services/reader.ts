@@ -7,12 +7,18 @@
  * started). Never `cmdline` or `environ`, which can hold secrets.
  */
 import { setImmediate as yieldToLoop, setTimeout as sleep } from 'node:timers/promises';
-import { isHostServiceName } from '@lookout/shared';
+import {
+  HOST_SERVICE_MEMORY_WARN_PERCENT,
+  isHostServiceName,
+  type HostServiceHealth,
+  type HostServiceUsage,
+  type HostServiceWarning,
+} from '@lookout/shared';
 import type { HostRoot } from '../host-root.ts';
 
 const CGROUP_ROOT = 'sys/fs/cgroup';
 /** Where units live, the ones that win first (systemd.unit(5)). */
-const UNIT_FOLDERS = [
+export const UNIT_FOLDERS = [
   'etc/systemd/system',
   'run/systemd/system',
   'run/systemd/transient',
@@ -47,6 +53,7 @@ export interface RunningService {
 export interface Usage {
   memoryBytes: number | null;
   cpuPercent: number | null;
+  warnings: HostServiceWarning[];
 }
 
 interface CpuSample {
@@ -124,7 +131,7 @@ export class HostServiceReader {
       readable.map((cgroup, index) => {
         const was = before.get(cgroup);
         const is = samples.get(cgroup);
-        const usage: Usage = { memoryBytes: memory[index]!, cpuPercent: null };
+        const usage: Usage = { ...memory[index]!, cpuPercent: null };
         // Less than before means it restarted in between: unknown until the next read.
         if (was && is && isRecent(was) && is.at > was.at && is.usageUs >= was.usageUs) {
           const share = (is.usageUs - was.usageUs) / 1000 / (is.at - was.at);
@@ -188,15 +195,84 @@ export class HostServiceReader {
     return samples;
   }
 
-  async #memory(cgroup: string): Promise<number | null> {
-    const [current, stat] = await Promise.all([
-      this.#hostRoot.readTextOrNull(`${CGROUP_ROOT}${cgroup}/memory.current`),
-      this.#hostRoot.readTextOrNull(`${CGROUP_ROOT}${cgroup}/memory.stat`),
+  /** What one service has used, and what it is short of, for its own page. */
+  async detail(cgroup: string): Promise<{ usage: HostServiceUsage; health: HostServiceHealth }> {
+    const read = (file: string) =>
+      isCgroupPath(cgroup)
+        ? this.#hostRoot.readTextOrNull(`${CGROUP_ROOT}${cgroup}/${file}`)
+        : Promise.resolve(null);
+    const number = async (file: string) => wholeNumber(await read(file));
+    const pressure = async (file: string) => pressureOf(await read(file));
+    const [memoryPeakBytes, swapBytes, io, tasks, tasksPeak, events, memoryLimitBytes, taskLimit] =
+      await Promise.all([
+        number('memory.peak'),
+        number('memory.swap.current'),
+        read('io.stat').then((text) => this.#discTraffic(text)),
+        number('pids.current'),
+        number('pids.peak'),
+        read('memory.events'),
+        number('memory.max'),
+        number('pids.max'),
+      ]);
+    const [cpu, memory, disc] = await Promise.all([
+      pressure('cpu.pressure'),
+      pressure('memory.pressure'),
+      pressure('io.pressure'),
     ]);
-    if (current === null || !/^\d+\s*$/.test(current)) return null;
-    const total = Number(current);
+    return {
+      usage: { memoryPeakBytes, swapBytes, ...io, tasks, tasksPeak },
+      health: {
+        outOfMemoryKills: outOfMemoryKills(events),
+        memoryLimitBytes,
+        taskLimit,
+        pressure: { cpu, memory, io: disc },
+      },
+    };
+  }
+
+  /**
+   * Bytes read and written, from `io.stat`. The kernel counts the same bytes again for each
+   * layer they pass through (LVM, encryption, loop devices), so only real discs are added up.
+   */
+  async #discTraffic(
+    text: string | null,
+  ): Promise<{ readBytes: number | null; writtenBytes: number | null }> {
+    if (text === null) return { readBytes: null, writtenBytes: null };
+    let readBytes = 0;
+    let writtenBytes = 0;
+    for (const line of text.split('\n')) {
+      const device = /^(\d+:\d+) /.exec(line)?.[1];
+      if (device === undefined || (await this.#isLayer(device))) continue;
+      readBytes += Number(/ rbytes=(\d+)/.exec(line)?.[1] ?? 0);
+      writtenBytes += Number(/ wbytes=(\d+)/.exec(line)?.[1] ?? 0);
+    }
+    return { readBytes, writtenBytes };
+  }
+
+  async #isLayer(device: string): Promise<boolean> {
+    const folder = `sys/dev/block/${device}`;
+    const name = (await this.#hostRoot.readLinkOrNull(folder))?.split('/').at(-1) ?? '';
+    if (/^(?:loop|ram|zram)\d/.test(name)) return true;
+    return ((await this.#hostRoot.readDirOrNull(`${folder}/slaves`)) ?? []).length > 0;
+  }
+
+  async #memory(cgroup: string): Promise<Pick<Usage, 'memoryBytes' | 'warnings'>> {
+    const [current, stat, limit, events] = await Promise.all(
+      ['memory.current', 'memory.stat', 'memory.max', 'memory.events'].map((file) =>
+        this.#hostRoot.readTextOrNull(`${CGROUP_ROOT}${cgroup}/${file}`),
+      ),
+    );
+    const warnings: HostServiceWarning[] = [];
+    if ((outOfMemoryKills(events!) ?? 0) > 0) warnings.push('out-of-memory');
+    const total = wholeNumber(current!);
+    if (total === null) return { memoryBytes: null, warnings };
     const inactive = Number(/^inactive_file (\d+)$/m.exec(stat ?? '')?.[1] ?? 0);
-    return inactive < total ? total - inactive : total;
+    const memoryBytes = inactive < total ? total - inactive : total;
+    const max = wholeNumber(limit!);
+    if (max !== null && max > 0 && memoryBytes >= (max * HOST_SERVICE_MEMORY_WARN_PERCENT) / 100) {
+      warnings.push('near-memory-limit');
+    }
+    return { memoryBytes, warnings };
   }
 
   async #readDescription(name: string): Promise<string | null> {
@@ -230,6 +306,22 @@ export class HostServiceReader {
     }
     return description === '' ? null : description;
   }
+}
+
+/** A cgroup file holding one number, or null for `max` (no limit) or anything else. */
+function wholeNumber(text: string | null): number | null {
+  return text !== null && /^\d+\s*$/.test(text) ? Number(text) : null;
+}
+
+function outOfMemoryKills(events: string | null): number | null {
+  const kills = /^oom_kill (\d+)$/m.exec(events ?? '')?.[1];
+  return kills === undefined ? null : Number(kills);
+}
+
+/** The share of the last minute in which something waited, from a `*.pressure` file. */
+function pressureOf(text: string | null): number | null {
+  const share = /^some .*\bavg60=(\d+(?:\.\d+)?)/m.exec(text ?? '')?.[1];
+  return share === undefined ? null : Number(share);
 }
 
 /** systemd puts `_` before a cgroup's name where the kernel could mistake it for its own file. */
