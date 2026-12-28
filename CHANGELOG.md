@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.15.1](https://github.com/adrianeyre/lookout/compare/v1.15.0...v1.15.1) (2026-12-28)
+
+### Bug Fixes
+
+* space above the helper note on a Host Service's own page ([9c1c37e](https://github.com/adrianeyre/lookout/commit/9c1c37e372385f91246446d199da50a6886ea3c1))
+
 ## [1.15.0](https://github.com/adrianeyre/lookout/compare/v1.14.0...v1.15.0) (2026-12-28)
 
 ### Features
