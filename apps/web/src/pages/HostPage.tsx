@@ -35,6 +35,7 @@ import { useStatsOverview } from '../stats.ts';
 import { Link } from '../components/Link.tsx';
 import { PIE_SLICES, PieChart } from '../components/SizeCharts.tsx';
 import { PATHS, folderPath } from '../router.ts';
+import { TempFilesCard } from '../components/TempFiles.tsx';
 import { MeasureNow } from './SiteStatsPage.tsx';
 
 function windowLabel(window: LiveWindowSnapshot | undefined): string {
@@ -737,6 +738,7 @@ export function HostPage() {
         'host.diskIo': <DiskIoCard diskIo={sample.diskIo} {...live} />,
         'host.network': <NetworkCard network={sample.network} {...live} />,
         'host.folders': <FoldersCard scan={folders} now={now} />,
+        'host.temp': <TempFilesCard now={now} />,
         'host.docker': (
           <DockerDiskCard
             overview={stats.value}

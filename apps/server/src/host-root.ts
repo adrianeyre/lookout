@@ -116,6 +116,10 @@ export class HostRoot {
 // eslint-disable-next-line no-restricted-syntax -- Lookout's own handles, not the Host's /proc
 export const OWN_FD_DIR = '/proc/self/fd';
 
+/** What is mounted in the reader's own Container: how the temp files helper sees mounts. */
+// eslint-disable-next-line no-restricted-syntax -- the helper's own mounts, not the Host's /proc
+export const OWN_MOUNTINFO = '/proc/self/mountinfo';
+
 /** True if `child` is `parent` or inside it. */
 function within(child: string, parent: string): boolean {
   if (child === parent) return true;

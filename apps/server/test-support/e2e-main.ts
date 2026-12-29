@@ -17,7 +17,13 @@ import { FIXTURE_LOGS, fixtureContainers } from './e2e-fixtures.ts';
 import { caddyLog } from './caddy-log.ts';
 import { HostServicesHelper } from '../src/host-services/helper/helper.ts';
 import { ProtectedServices } from '../src/host-services/helper/protection.ts';
-import { createHelperServer, listen } from '../src/host-services/helper/server.ts';
+import {
+  createHelperServer,
+  createLineServer,
+  listen,
+} from '../src/host-services/helper/server.ts';
+import { TempFilesHelper } from '../src/temp-files/helper/helper.ts';
+import { parseTempRequest } from '../src/temp-files/helper/protocol.ts';
 import { FakeSystemBus } from './fake-system-bus.ts';
 import { cgroupFiles, processFiles, systemdHost } from './systemd-host.ts';
 
@@ -216,6 +222,36 @@ if (config.hostServicesSocket) {
   await listen(createHelperServer(helper, quiet), config.hostServicesSocket);
 }
 
+// The real temp files helper on made-up folders beside its socket (ADR-0020), with its clock
+// eight days on, as a file's ctime cannot be set back.
+const tempRoot = `${config.tempFilesSocket}.d`;
+async function seedTempFiles() {
+  await rm(tempRoot, { recursive: true, force: true });
+  await mkdir(path.join(tempRoot, 'tmp/build-x7f/cache'), { recursive: true });
+  await mkdir(path.join(tempRoot, 'var/tmp'), { recursive: true });
+  await mkdir(path.join(tempRoot, 'tmp/systemd-private-e2e'));
+  await writeFile(path.join(tempRoot, 'tmp/build-x7f/cache/out.bin'), Buffer.alloc(2_000_000, 7));
+  await writeFile(path.join(tempRoot, 'var/tmp/export.csv'), Buffer.alloc(300_000, 7));
+}
+if (config.tempFilesSocket) {
+  const quiet = { info: () => undefined, warn: () => undefined };
+  await seedTempFiles();
+  const files = new TempFilesHelper({
+    mountedAt: (folder) => path.join(tempRoot, folder),
+    log: quiet,
+    now: () => Date.now() + 8 * 86_400_000,
+  });
+  const server = createLineServer(
+    parseTempRequest,
+    (request) =>
+      request.op === 'report'
+        ? files.report(request.keep)
+        : files.purge(request.olderThanDays, request.keep),
+    quiet,
+  );
+  await listen(server, config.tempFilesSocket);
+}
+
 const app = await buildApp({
   config,
   docker,
@@ -237,6 +273,8 @@ const app = await buildApp({
   siteStatsPollMs: 250,
   siteStatsWriteMs: 250,
   measureDelayMs: 1000,
+  // Tests put temporary files back themselves, so each read is a new one.
+  tempReportCacheMs: 0,
   logger: { level: 'error' },
 });
 
@@ -282,6 +320,11 @@ app.get<{ Params: { kind: 'events' | 'logs' | 'stats' } }>(
 
 app.post('/__e2e/host-services/reset', e2e, async () => {
   seedHostServices();
+  return { ok: true };
+});
+
+app.post('/__e2e/temp-files/reset', e2e, async () => {
+  await seedTempFiles();
   return { ok: true };
 });
 

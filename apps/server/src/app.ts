@@ -21,6 +21,9 @@ import {
   SOFTWARE_PATH,
   STATS_MEASURE_PATH,
   STATS_PATH,
+  TEMP_AGES,
+  TEMP_FILES_PATH,
+  TEMP_PURGE_PATH,
   VOLUMES_PATH,
   VOLUME_NAME,
   actionRefusal,
@@ -61,6 +64,9 @@ import {
   type SoftwareSnapshot,
   type SitesSnapshot,
   type StatsOverview,
+  type TempFilesSnapshot,
+  type TempPurgeRequest,
+  type TempPurgeResult,
   type ImagesSnapshot,
   type VolumesSnapshot,
 } from '@lookout/shared';
@@ -102,6 +108,12 @@ import { SiteMonitor } from './sites/monitor.ts';
 import { SoftwareService } from './software/service.ts';
 import { StatsService } from './stats/service.ts';
 import { loadStaticFiles } from './static.ts';
+import {
+  SocketTempHelperClient,
+  TempFiles,
+  type TempHelperClient,
+  type TempPurgeOutcome,
+} from './temp-files/service.ts';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -166,6 +178,10 @@ export interface AppOptions {
   alertCheckMs?: number;
   /** The Host Services helper; replaced in unit tests. Defaults to config.hostServicesSocket's. */
   hostServicesHelper?: HelperClient;
+  /** The temp files helper; replaced in unit tests. Defaults to config.tempFilesSocket's. */
+  tempFilesHelper?: TempHelperClient;
+  /** How long a report of temporary files is kept (TEMP_REPORT_CACHE_MS). */
+  tempReportCacheMs?: number;
 }
 
 /** Most log lines sent in one event; a busier log is sent in several. */
@@ -218,6 +234,16 @@ const HOST_SERVICE_STATUS: Record<Exclude<HostServiceOutcome['result'], 'done'>,
   timeout: 504,
   unreachable: 503,
   unavailable: 503,
+};
+
+/** What each way a purge of temporary files can fail answers with. */
+const TEMP_PURGE_STATUS: Record<Exclude<TempPurgeOutcome['result'], 'done'>, number> = {
+  off: 409,
+  busy: 409,
+  failed: 502,
+  'bad-request': 502,
+  docker: 503,
+  unreachable: 503,
 };
 
 /** The security headers on every response, streams included (v1 security review, #88). */
@@ -438,6 +464,16 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     dataDir: config.dataDir,
     log: app.log,
     now,
+  });
+  // The Host's temporary files (ADR-0020): read and purged by a helper of their own.
+  const tempFiles = new TempFiles({
+    helper:
+      options.tempFilesHelper ??
+      (config.tempFilesSocket ? new SocketTempHelperClient(config.tempFilesSocket) : null),
+    docker,
+    log: app.log,
+    now,
+    ...(options.tempReportCacheMs !== undefined ? { cacheMs: options.tempReportCacheMs } : {}),
   });
   const volumes = new VolumeService(docker, app.log, now);
   const images = new ImageService(docker, app.log);
@@ -1170,6 +1206,38 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
     return folderScanner.folderDetail(folder) ?? notKept();
   });
+
+  app.get(TEMP_FILES_PATH, async (): Promise<TempFilesSnapshot> => tempFiles.snapshot());
+
+  // Purge temporary files (ADR-0020). It takes an age from a fixed list, never a path, and the
+  // helper decides what is safe to delete. The Origin check above makes it CSRF-safe.
+  app.post<{ Body: unknown }>(
+    TEMP_PURGE_PATH,
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['olderThanDays'],
+          additionalProperties: false,
+          properties: { olderThanDays: { type: 'integer', enum: [...TEMP_AGES] } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { olderThanDays } = request.body as TempPurgeRequest;
+      const outcome = await tempFiles.purge(olderThanDays);
+      if (outcome.result !== 'done') {
+        const fields = { olderThanDays, result: outcome.result };
+        request.log.warn({ ...fields, reason: outcome.error }, 'Purge of temporary files failed');
+        return reply
+          .code(TEMP_PURGE_STATUS[outcome.result])
+          .send({ error: outcome.error } satisfies ApiError);
+      }
+      const { count, bytes, failed, snapshot } = outcome;
+      request.log.info({ olderThanDays, count, bytes, failed }, 'Temporary files purged');
+      return { count, bytes, failed, snapshot } satisfies TempPurgeResult;
+    },
+  );
 
   // What uses the Host's memory, for the Memory page: read from /proc when asked (rate-limited).
   app.get(MEMORY_DETAIL_PATH, async (_request, reply) => {

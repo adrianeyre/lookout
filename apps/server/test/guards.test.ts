@@ -40,11 +40,17 @@ describe('architecture guards', () => {
 
   it('no production code names /proc or /sys outside the Host root helper (ADR-0003)', () => {
     for (const { file, text } of sources) {
-      // Comments may mention /proc; string literals may not. The one exception is Lookout's
-      // own file handles (OWN_FD_DIR in host-root.ts, #110), which are not the Host's /proc.
+      // Comments may mention /proc; string literals may not. The exceptions are Lookout's
+      // own file handles and mounts (OWN_FD_DIR, #110, and OWN_MOUNTINFO in host-root.ts), which
+      // are not the Host's /proc.
       const code = text
         .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
-        .replace(file === 'host-root.ts' ? /OWN_FD_DIR = '\/proc\/self\/fd'/ : /$^/, '');
+        .replace(
+          file === 'host-root.ts'
+            ? /OWN_(FD_DIR|MOUNTINFO) = '\/proc\/self\/(fd|mountinfo)'/g
+            : /$^/,
+          '',
+        );
       expect(code, file).not.toMatch(/['"`]\/(proc|sys)(\/|['"`])/);
     }
   });

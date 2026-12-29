@@ -3533,6 +3533,23 @@ tr.hl[data-highlight='on'] {
   }
 }
 
+/* The Host page's Temporary files Widget (ADR-0020). */
+.temp__purge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+
+.temp__purge .field {
+  flex: 1 1 8rem;
+}
+
+.temp__items {
+  margin: 0;
+}
+
 /* The Services page (PRD §15). */
 .services__note {
   margin-block-end: var(--space-4);

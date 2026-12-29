@@ -221,3 +221,20 @@ export {
   type HostServicesSnapshot,
   type StartsAtBoot,
 } from './host-services.ts';
+export {
+  DEFAULT_TEMP_AGE,
+  TEMP_AGES,
+  TEMP_FILES_PATH,
+  TEMP_FOLDERS,
+  TEMP_ITEMS_SHOWN,
+  TEMP_PURGE_PATH,
+  isTempAge,
+  type TempAge,
+  type TempChoice,
+  type TempFilesSnapshot,
+  type TempHelper,
+  type TempItem,
+  type TempPurgeRequest,
+  type TempPurgeResult,
+  type TempReport,
+} from './temp-files.ts';

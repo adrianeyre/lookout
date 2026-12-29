@@ -23,16 +23,33 @@ export function createHelperServer(
   log: Log,
   options: ServerOptions = {},
 ): Server {
+  return createLineServer(
+    parseRequest,
+    (request) =>
+      request.op === 'list' ? helper.list(request.known) : helper.act(request.action, request.name),
+    log,
+    options,
+  );
+}
+
+/**
+ * A helper's server (this one's and the temp files helper's): `answer` gets only what `parse`
+ * accepted; anything else is refused.
+ */
+export function createLineServer<Request>(
+  parse: (line: string) => Request | null,
+  answer: (request: Request) => Promise<object>,
+  log: Log,
+  options: ServerOptions = {},
+): Server {
   const server = createServer((socket) => {
     receive(socket, options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS, async (line) => {
-      const request = line === null ? null : parseRequest(line);
+      const request = line === null ? null : parse(line);
       if (request === null) {
         log.warn({}, 'Refused a request that was malformed, too large or too slow');
         return BAD_REQUEST;
       }
-      return request.op === 'list'
-        ? helper.list(request.known)
-        : helper.act(request.action, request.name);
+      return answer(request);
     });
   });
   server.maxConnections = MAX_CONNECTIONS;

@@ -121,9 +121,16 @@ export const PAGE_WIDGETS: Readonly<Record<GridPage, readonly WidgetSpec[]>> = {
       grows: 80,
     },
     {
+      id: 'host.temp',
+      title: 'Temporary files',
+      initial: { x: 0, y: 52, w: 4, h: 22 },
+      min: MIN,
+      grows: 60,
+    },
+    {
       id: 'host.docker',
       title: 'Docker disc',
-      initial: { x: 0, y: 52, w: 12, h: 22 },
+      initial: { x: 4, y: 52, w: 8, h: 22 },
       min: { w: 4, h: 8 },
       grows: 80,
     },

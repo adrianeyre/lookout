@@ -51,6 +51,8 @@ export function serverEnv(port: number): Record<string, string> {
     LOOKOUT_DATA_DIR: dataDirFor(port),
     // The Host Services helper, run by the test server against a made-up systemd.
     LOOKOUT_HOST_SERVICES_SOCKET: path.join(repoRoot, 'e2e', '.tmp', `helper-${port}.sock`),
+    // The temp files helper, run by the test server on made-up folders.
+    LOOKOUT_TEMP_FILES_SOCKET: path.join(repoRoot, 'e2e', '.tmp', `temp-files-${port}.sock`),
   };
 }
 
@@ -137,6 +139,17 @@ export async function resetHostServices(port: number): Promise<void> {
     body: '{}',
   });
   if (!response.ok) throw new Error(`host services reset failed: ${response.status}`);
+}
+
+/** Puts the made-up temporary files back as they were. */
+export async function resetTempFiles(port: number): Promise<void> {
+  const base = `http://127.0.0.1:${port}`;
+  const response = await fetch(`${base}/__e2e/temp-files/reset`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base },
+    body: '{}',
+  });
+  if (!response.ok) throw new Error(`temp files reset failed: ${response.status}`);
 }
 
 /** Makes a fake Hosted Site answer 200, 503, slowly, or refuse connections. */
