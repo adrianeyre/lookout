@@ -266,3 +266,40 @@ test('on a phone, the Widgets side menu opens in place, on screen', async ({ pag
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+for (const { docker, shrink } of [
+  { docker: 28, shrink: 0 },
+  // Shorter than what Temporary files shows, which is made shorter by hand to match.
+  { docker: 10, shrink: 40 },
+]) {
+  test(`Temporary files can be as tall as a ${docker}-row Docker disc beside it, under a taller Network`, async ({
+    page,
+  }) => {
+    await page.evaluate((h) => {
+      const sized = { zone: 'main', hidden: false, sized: true };
+      const widgets = {
+        'host.network': { x: 8, y: 30, w: 4, h: 70, ...sized },
+        'host.docker': { x: 4, y: 100, w: 8, h, ...sized },
+      };
+      localStorage.setItem('lookout.grid.host', JSON.stringify({ version: 2, widgets }));
+    }, docker);
+    await page.reload();
+    await expect(page.getByTestId('temp-purge')).toBeVisible();
+    const place = (id: string) =>
+      widget(page, id).evaluate((el: HTMLElement) => ({ top: el.offsetTop, h: el.offsetHeight }));
+    if (shrink > 0) {
+      await page.getByRole('button', { name: 'Move Temporary files' }).focus();
+      for (let i = 0; i < shrink; i++) await page.keyboard.press('Shift+ArrowUp');
+    }
+    await expect(async () => {
+      expect(await place('host.temp')).toEqual(await place('host.docker'));
+    }).toPass({ timeout: 5000 });
+
+    // Dragged sideways, it lands on the row it is drawn on, under Network.
+    await widget(page, 'host.temp').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await dragBar(page, 'host.temp', { x: 850, y: 0 });
+    expect((await cell(page, 'host.temp')).column).toBe('9 / span 4');
+    const network = await place('host.network');
+    expect((await place('host.temp')).top).toBeGreaterThanOrEqual(network.top + network.h);
+  });
+}

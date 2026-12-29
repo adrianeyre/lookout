@@ -195,6 +195,12 @@ export function WidgetGrid({
   const drawn = filled(spreadIntoAbsent(shown, absent));
   const before = drag ? filled(spreadIntoAbsent(layout, absent)) : drawn;
 
+  /** The layout with `id` on the row it is drawn on, which can be under its own (`filled`). */
+  const fromDrawnRow = (id: string): WidgetLayout => ({
+    ...layout,
+    [id]: { ...layout[id]!, y: before[id]!.y },
+  });
+
   // Each Widget's height as its content needs it, measured whenever the content changes size.
   const observer = useRef<ResizeObserver | null>(null);
   useEffect(() => {
@@ -346,7 +352,12 @@ export function WidgetGrid({
       (current.kind === 'resize' && start.zone === 'bottom' ? -1 : 1);
     const moved =
       current.kind === 'move'
-        ? moveWidget(layout, current.id, start.x + cols, start.y + rows)
+        ? moveWidget(
+            fromDrawnRow(current.id),
+            current.id,
+            start.x + cols,
+            before[current.id]!.y + rows,
+          )
         : resizeWidget(layout, current.id, start.w + cols, start.h + rows);
     const saved = toKept(moved, current.kind === 'resize' ? current.id : null);
     const preview = fitToContent(withoutWidgets(saved, absent), needed);
@@ -397,7 +408,9 @@ export function WidgetGrid({
       id,
       event.shiftKey
         ? resizeWidget(layout, id, placement.w + dx, placement.h + grow)
-        : moveWidget(layout, id, placement.x + dx, placement.y + dy),
+        : dy === 0
+          ? moveWidget(fromDrawnRow(id), id, placement.x + dx, before[id]!.y)
+          : moveWidget(layout, id, placement.x, placement.y + dy),
       event.shiftKey,
     );
   };

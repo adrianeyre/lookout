@@ -254,6 +254,48 @@ describe('no holes', () => {
     expect(drawn['host.network']!.y + drawn['host.network']!.h).toBe(52);
     expectNoOverlaps(drawn);
   });
+
+  // Network runs past Largest folders, so Docker disc starts lower than Temporary files could.
+  const uneven = () => resizeWidget(defaultLayout('host'), 'host.network', 4, 56);
+
+  it('draws Temporary files level with Docker disc, and the same height', () => {
+    const layout = uneven();
+    expect(layout['host.temp']!.y).toBeLessThan(layout['host.docker']!.y);
+    const drawn = filled(layout);
+    const { y, h } = drawn['host.docker']!;
+    expect(drawn['host.temp']).toMatchObject({ y, h });
+    // Largest folders takes the spare rows.
+    expect(drawn['host.folders']!.y + drawn['host.folders']!.h).toBe(y);
+    expectNoOverlaps(drawn);
+    expectNoBlankRows(drawn);
+  });
+
+  it('leaves a Widget that needs its rows where it is', () => {
+    const layout = resizeWidget(uneven(), 'host.temp', 4, 50);
+    const drawn = filled(layout);
+    expect(drawn['host.temp']!.y).toBe(layout['host.temp']!.y);
+    expect(drawn['host.temp']!.h).toBeGreaterThanOrEqual(50);
+  });
+
+  it('never leaves a hole to line a Widget up', () => {
+    // Memory and CPU are both under Overview: it cannot reach down to only one of them.
+    const cell = (x: number, y: number, w: number, h: number) => ({
+      ...{ x, y, w, h },
+      zone: 'main' as const,
+      hidden: false,
+    });
+    const layout: WidgetLayout = {
+      'host.overview': cell(0, 0, 8, 10),
+      'host.disks': cell(8, 0, 4, 20),
+      'host.memory': cell(0, 10, 4, 40),
+      'host.cpu': cell(4, 10, 4, 10),
+      'host.network': cell(8, 20, 4, 30),
+    };
+    const drawn = filled(layout);
+    expect(drawn['host.cpu']).toMatchObject({ y: 10, h: 40 });
+    expect(drawn['host.overview']!.h).toBe(10);
+    expectNoOverlaps(drawn);
+  });
 });
 
 describe('a layout kept by version 1', () => {
