@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.16.0](https://github.com/adrianeyre/lookout/compare/v1.15.1...v1.16.0) (2026-12-29)
+
+### Features
+
+* purge the Host's old temporary files from the Host page ([05e69fe](https://github.com/adrianeyre/lookout/commit/05e69fe1878c7bbe21a420fd1cd3c900dd15c705))
+
 ## [1.15.1](https://github.com/adrianeyre/lookout/compare/v1.15.0...v1.15.1) (2026-12-28)
 
 ### Bug Fixes
