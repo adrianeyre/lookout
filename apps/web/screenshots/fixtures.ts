@@ -3,7 +3,7 @@
  * here is made up and fixed, so screenshots change only when the UI does. Nothing is read
  * from Docker or a real Host.
  */
-import { defaultAlertSettings, type AlertsInfo } from '@lookout/shared';
+import { TEMP_AGES, defaultAlertSettings, type AlertsInfo } from '@lookout/shared';
 import type {
   ContainerDetail,
   ContainersSnapshot,
@@ -28,6 +28,8 @@ import type {
   SoftwareSnapshot,
   StatsOverview,
   StatsRange,
+  TempFilesSnapshot,
+  TempItem,
   TlsCertificate,
   TrafficPoint,
   VolumesSnapshot,
@@ -1048,4 +1050,36 @@ export const HOST_SERVICE_DETAIL: HostServiceDetail = {
   },
   systemd: { subState: 'running', restarts: 1, failure: null },
   readAt: NOW,
+};
+
+const tempItem = (path: string, folder: boolean, bytes: number, days: number): TempItem => ({
+  path,
+  folder,
+  bytes,
+  usedAt: NOW - days * DAY,
+});
+const TEMP_ITEMS = [
+  tempItem('/var/tmp/chart-render', true, 3.4 * GiB, 41),
+  tempItem('/tmp/logbook-export-8f2c', true, 1.2 * GiB, 12),
+  tempItem('/tmp/tide-tables.csv', false, 86 * MiB, 9),
+  tempItem('/tmp/foghorn-test', true, 24 * MiB, 3),
+];
+
+/** The Temporary files Widget (ADR-0020). */
+export const TEMP_FILES: TempFilesSnapshot = {
+  helper: 'ok',
+  error: null,
+  report: {
+    readAt: NOW,
+    folders: [
+      { path: '/tmp', count: 46, bytes: 1.5 * GiB },
+      { path: '/var/tmp', count: 5, bytes: 3.6 * GiB },
+    ],
+    choices: TEMP_AGES.map((days) => {
+      const largest = TEMP_ITEMS.filter((item) => NOW - item.usedAt > days * DAY);
+      const bytes = largest.reduce((sum, item) => sum + item.bytes, 0);
+      return { days, count: largest.length, bytes, largest };
+    }),
+    partial: false,
+  },
 };

@@ -111,6 +111,8 @@ describe('authentication', () => {
         '/api/host-services/:name',
         '/api/host-services',
         '/api/host-services/:name/:action',
+        '/api/temp-files',
+        '/api/temp-files/purge',
       ]),
     );
 

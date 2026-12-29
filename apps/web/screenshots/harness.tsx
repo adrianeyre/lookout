@@ -31,6 +31,7 @@ import {
   FOLDER_DETAIL,
   HOST,
   HOST_SERVICES,
+  TEMP_FILES,
   HOST_SERVICE_DETAIL,
   IMAGES,
   LOGS,
@@ -107,6 +108,7 @@ window.fetch = async (input) => {
   if (url === '/api/images') return json(IMAGES);
   if (url === '/api/memory/detail') return json(MEMORY_DETAIL);
   if (url === '/api/software') return json(SOFTWARE);
+  if (url === '/api/temp-files') return json(TEMP_FILES);
   if (url === '/api/host-services') return json(HOST_SERVICES);
   if (url === hostServiceDetailPath(HOST_SERVICE_DETAIL.service.name)) {
     return json(HOST_SERVICE_DETAIL);

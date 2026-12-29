@@ -366,6 +366,65 @@ describe('Host Services (#50, #53): compose.host-services.yaml', () => {
   });
 });
 
+describe('Temporary files (ADR-0020): compose.temp-files.yaml', () => {
+  const FILE = 'compose.temp-files.yaml';
+  const settings = (text: string) => text.replace(/^\s*#.*\n/gm, '');
+  const helper = () => settings(service(FILE, 'temp-files-helper'));
+  const lookout = () => settings(service(FILE, 'lookout'));
+
+  it('gives the helper no network, two capabilities, no new privileges and a memory limit', () => {
+    expect(helper()).toMatch(/^\s+network_mode: none$/m);
+    expect(helper()).toMatch(/^\s+read_only: true$/m);
+    expect(helper()).toMatch(
+      /cap_drop:\n\s+- ALL\n\s+cap_add:\n\s+- DAC_OVERRIDE\n\s+- FOWNER\n\s+security_opt:\n\s+- no-new-privileges:true\n\s+mem_limit: \d+m\n/,
+    );
+    expect(helper()).not.toMatch(/^\s+(privileged|pid|ipc|devices|ports):|apparmor/m);
+  });
+
+  it('cannot be stopped from the Containers page', () => {
+    expect(helper()).toMatch(/lookout\.self: 'true'/);
+  });
+
+  it("mounts the Host's /tmp and /var/tmp and the shared volume only", () => {
+    expect([...helper().matchAll(/^ +source: (.*)$/gm)].map((m) => m[1])).toEqual([
+      '/tmp',
+      '/var/tmp',
+    ]);
+    const volumes = helper().split(/^ {4}volumes:\n/m)[1]!;
+    expect(volumes.match(/^ {6}- .*$/gm)).toEqual([
+      '      - type: bind',
+      '      - type: bind',
+      '      - temp-files-socket:/run/lookout-temp-files',
+    ]);
+  });
+
+  it("changes nothing of Lookout's but its version, the helper's socket and the order", () => {
+    const keys = [...lookout().matchAll(/^ {4}(\w+):/gm)].map((m) => m[1]);
+    expect(keys).toEqual(['image', 'depends_on', 'environment', 'volumes']);
+    expect(lookout().match(/^ {6}- .*$/gm)).toEqual([
+      '      - temp-files-helper',
+      '      - temp-files-socket:/run/lookout-temp-files',
+    ]);
+  });
+
+  it('runs both from the same version of the Image', () => {
+    const images = [...read(FILE).matchAll(/^ {4}image: (\S+)$/gm)].map((m) => m[1]);
+    expect(images).toHaveLength(2);
+    expect(new Set(images).size).toBe(1);
+  });
+
+  it('keeps the socket in memory, for root and group 65532 only, and is opt-in', () => {
+    expect(read(FILE)).toMatch(/type: tmpfs\n\s+device: tmpfs\n\s+o: uid=0,gid=65532,mode=0750,/);
+    for (const file of [
+      'compose.yaml',
+      'compose.socket-proxy.yaml',
+      'compose.host-services.yaml',
+    ]) {
+      expect(read(file), file).not.toMatch(/temp-files/i);
+    }
+  });
+});
+
 describe("I1: Lookout's Image (Dockerfile)", () => {
   const dockerfile = () => read('Dockerfile');
 

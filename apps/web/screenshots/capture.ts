@@ -134,6 +134,18 @@ const VIEWS: View[] = [
     },
   },
   {
+    name: 'temporary-files',
+    page: 'host',
+    prepare: async (page) => {
+      await page.getByTestId('temp-purge').waitFor();
+      await page
+        .getByTestId('temp-card')
+        .evaluate((el) => el.closest('.widget')!.scrollIntoView({ block: 'start' }));
+      await page.getByTestId('temp-purge').click();
+      await page.getByTestId('temp-confirm').waitFor();
+    },
+  },
+  {
     name: 'docker-disk',
     page: 'host',
     prepare: async (page) => {

@@ -34,6 +34,7 @@ Website: [lookout.adrianeyre.co.uk](https://lookout.adrianeyre.co.uk) · Reposit
 - **Not monitored hint:** running Containers that publish a port but have no `lookout.url` label or Traefik router are listed under the Websites page, with how to add the label, so a web app never silently goes unchecked.
 - **Software:** notable software installed on the Host and the versions it runs (OS, kernel, every Node from nvm with its npm and pnpm, Python, git, gh, OpenSSH, snapd, ufw, and any dpkg package you add), with sshd's running state, ufw's enabled state, and an **update available** badge when apt's package lists offer a newer version. Read from the Host's files, never by running anything on it. Docker is left to the Docker page.
 - **Host Services:** the programs systemd runs on the Host outside Docker, with state, uptime, memory and CPU, and a page for each with what it has used, its limits, whether it starts at boot and more. An optional helper adds the ones that failed, and Stop, Start and Restart, but never for what the Host, Docker or your own way back in depends on. See [Host Services](#host-services).
+- **Temporary files:** what the Host's `/tmp` and `/var/tmp` hold, and **Purge** to delete what nothing has used for 1, 7 or 30 days. It needs an optional helper ([Temporary files](#temporary-files)).
 - **Site Stats:** each Hosted Site's visitors, page views, bots, status codes and response times from your reverse proxy's access logs, plus uptime, certificate expiry, and its disk and Docker space, kept as daily totals for 90 days and drawn as charts on its own page. The Host page adds Docker's disk usage, with what could be reclaimed.
 - **Container Actions with guard-rails:** start, stop and restart (with confirmation), and remove stopped Containers (type the name to confirm). Lookout never touches its own Container, never removes volumes and never force-removes. There is deliberately no shell.
 - **Largest folders.** The ten folders using the most disc space, anywhere on the Host, as a pie chart and a list, each with a bar of its share of its disc. Scanned gently every 6 hours, or when you ask; folders Lookout cannot read are counted and named as left out.
@@ -130,6 +131,12 @@ Host Services ([Host Services](#host-services)). The helper reads the first, fro
 | `LOOKOUT_PROTECTED_SERVICES`   | _(none)_ | More Host Services that are never changed, comma-separated, such as `nginx,backup@*`. A `*` may end a name. They add to the [built-in list](#host-services), which nothing can shorten. The helper refuses to start with an invalid one. |
 | `LOOKOUT_HOST_SERVICES_SOCKET` | _(none)_ | The helper's Unix socket, an absolute path. Unset, Host Services are listed and nothing can be changed.                                                                                                                                  |
 
+Temporary files ([Temporary files](#temporary-files)):
+
+| Variable                    | Default  | What it does                                                                                                                                                               |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOOKOUT_TEMP_FILES_SOCKET` | _(none)_ | The temporary files helper's Unix socket, an absolute path. [`compose.temp-files.yaml`](compose.temp-files.yaml) sets it. Unset, temporary files are never read or purged. |
+
 Site Stats ([Site Stats](#site-stats)):
 
 | Variable                       | Default  | What it does                                                                                                                                                                           |
@@ -225,6 +232,25 @@ Give the same files every time you run `docker compose`, or name them once in `.
 | `rescue`, `emergency`, `debug-shell`                                         | For recovering a broken Host |
 
 Add your own with `LOOKOUT_PROTECTED_SERVICES`, for example the VPN or tunnel you reach the Host through if it is not in the list.
+
+## Temporary files
+
+The **Temporary files** Widget on the Host page shows what `/tmp` and `/var/tmp` hold, and **Purge** deletes the old part of it to free space. It asks first, listing the largest items that would go. What it deletes is gone for good.
+
+Lookout itself cannot change the Host's files, so this needs a helper, a second small Container. Read [what it can do](#the-temporary-files-helper) first, then add it with Docker Compose 2.24 or later, giving its file last:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/adrianeyre/lookout/main/compose.temp-files.yaml
+docker compose -f compose.yaml -f compose.temp-files.yaml up -d
+```
+
+With the other optional files as well, keep it last: `-f compose.yaml -f compose.socket-proxy.yaml -f compose.host-services.yaml -f compose.temp-files.yaml`. Give the same files every time, or name them once in `.env` (`COMPOSE_FILE`). The file sets the version of Lookout and the helper, whatever the others say: to upgrade, change both there.
+
+- **By age:** what nothing has used for 1, 7 (the default) or 30 days. Used means read, written or changed.
+- **A folder goes whole or not at all.** One file in it used within that time keeps all of it.
+- **Always kept:** anything holding a socket or a pipe, anything with something mounted in it, what systemd, snap, X and Podman keep there, and what a Container, running or stopped, mounts. If Docker cannot say what Containers mount, nothing is deleted.
+- **A program can still lose a file** it left untouched for longer than the age you choose and wants again. Look at the list before you confirm.
+- **If `/tmp` is in memory** (`findmnt /tmp` says `tmpfs`), purging it frees memory rather than disc space.
 
 ## Site Stats
 
@@ -360,6 +386,14 @@ The optional helper behind Stop, Start and Restart ([Host Services](#host-servic
 
 The [Host Services security review](docs/security-review-v1.14.md) lists what was checked, against a real systemd.
 
+### The temporary files helper
+
+The optional helper behind Purge ([Temporary files](#temporary-files), [ADR-0020](docs/architectural-decision-record/0020-temporary-files-purged-by-an-optional-helper.md)) runs as root and can delete any file in the Host's `/tmp` and `/var/tmp`. Without it, Lookout cannot change any file on the Host.
+
+- **What limits it:** no network, a read-only filesystem, two capabilities (`DAC_OVERRIDE` and `FOWNER`, to delete other users' files) and nothing of the Host's but those two folders. It answers two requests only: report what is there, and purge by one of three ages. It never takes a path to delete, never follows a link, and decides itself what is safe.
+- **Who can reach it:** only Lookout, through a socket in a volume in memory, like the Host Services helper.
+- **What someone who compromised Lookout could do with it:** delete temporary files unused for a day or more, and see the names and sizes of the largest. They could not read them, or touch anything outside the two folders.
+
 ## Updating and versions
 
 ```sh
@@ -404,6 +438,7 @@ To run exactly the Image you verified, pin it by digest in `compose.yaml` (`imag
 | "Too many failed attempts"                              | Five wrong passwords in 15 minutes from that address. Wait, or restart Lookout to reset it.                                                                                                                                                                                                                                                                      |
 | "Lookout does not answer to this host name"             | You reached Lookout by a name it does not know. Add the name to `LOOKOUT_HOSTNAMES`, or use its IP address.                                                                                                                                                                                                                                                      |
 | Services says "The helper cannot be reached"            | `docker logs lookout-host-services` says why. Not running: an invalid `LOOKOUT_PROTECTED_SERVICES`, which it names. "An AppArmor policy prevents this sender": `apparmor=unconfined` is missing from its `security_opt`. Nothing in its log: `compose.host-services.yaml` must come last, after `compose.socket-proxy.yaml`, or Lookout does not get its socket. |
+| Temporary files says its helper cannot be reached       | `docker logs lookout-temp-files` says why. If the Container is missing, the last `docker compose up` was run without `compose.temp-files.yaml`. If Docker refused to start it, `/tmp` or `/var/tmp` does not exist on the Host or is not a shared mount (`findmnt -o PROPAGATION /`).                                                                            |
 | Services says the Host does not run systemd             | Expected with another init system (Alpine, some NAS systems): there is nothing to list. Leave the helper's file out, or Docker refuses to start it because `/run/dbus/system_bus_socket` does not exist.                                                                                                                                                         |
 | Services says the Host does not use cgroup v2           | The Host still uses cgroup v1, as older releases do. Upgrade it, or start it with `systemd.unified_cgroup_hierarchy=1` on the kernel's command line.                                                                                                                                                                                                             |
 | Signed out after an update or restart                   | Expected: restarting Lookout signs everyone out, so a logged-out cookie can never work again.                                                                                                                                                                                                                                                                    |
@@ -442,6 +477,10 @@ These come from the [screenshot harness](apps/web/screenshots/), which renders t
 
 <p>
   <img src="docs/images/docker-disk-light-desktop.png" alt="The Host page's Docker disk Widget: images, Containers, volumes and build cache, with what could be reclaimed and a 90-day trend." width="100%" />
+</p>
+
+<p>
+  <img src="docs/images/temporary-files-light-desktop.png" alt="The Host page's Temporary files Widget asking before a purge: the three items nothing has used for 7 days, their sizes, and Cancel and Purge buttons." width="100%" />
 </p>
 
 <p>

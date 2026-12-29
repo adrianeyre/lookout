@@ -19,6 +19,7 @@ export default defineConfig({
         main: 'src/main.ts',
         healthcheck: 'src/healthcheck.ts',
         'host-services-helper': 'src/host-services-helper.ts',
+        'temp-files-helper': 'src/temp-files-helper.ts',
         'hash-password': 'src/cli/hash-password.ts',
       },
       output: { format: 'es', entryFileNames: '[name].js', chunkFileNames: '[name].js' },

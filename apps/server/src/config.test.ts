@@ -39,6 +39,7 @@ describe('loadConfig', () => {
       softwarePackages: [],
       softwareDirs: [],
       hostServicesSocket: null,
+      tempFilesSocket: null,
     });
   });
 
@@ -59,6 +60,14 @@ describe('loadConfig', () => {
     );
     expect(() => loadConfig({ ...base, LOOKOUT_HOST_SERVICES_SOCKET: 'helper.sock' })).toThrow(
       /LOOKOUT_HOST_SERVICES_SOCKET must be an absolute path/,
+    );
+  });
+
+  it("reads the temp files helper's socket, which must be an absolute path (ADR-0020)", () => {
+    const path = '/run/lookout-temp-files/helper.sock';
+    expect(loadConfig({ ...base, LOOKOUT_TEMP_FILES_SOCKET: path }).tempFilesSocket).toBe(path);
+    expect(() => loadConfig({ ...base, LOOKOUT_TEMP_FILES_SOCKET: 'helper.sock' })).toThrow(
+      /LOOKOUT_TEMP_FILES_SOCKET must be an absolute path/,
     );
   });
 

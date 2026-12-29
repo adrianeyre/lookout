@@ -45,43 +45,48 @@ export class SocketHelperClient implements HelperClient {
   }
 
   #ask(request: HelperRequest, timeoutMs: number): Promise<object> {
-    return new Promise((resolve, reject) => {
-      const socket = createConnection(this.#path);
-      const chunks: Buffer[] = [];
-      let size = 0;
-      const fail = (error: Error) => {
-        clearTimeout(timer);
-        socket.destroy();
-        reject(error);
-      };
-      const timer = setTimeout(() => fail(new Error('The helper did not answer')), timeoutMs);
-      socket.once('connect', () => socket.write(`${JSON.stringify(request)}\n`));
-      socket.on('data', (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > MAX_RESPONSE_BYTES) fail(new Error('The helper’s answer is too large'));
-        else chunks.push(chunk);
-      });
-      socket.on('error', fail);
-      socket.on('close', () => {
-        clearTimeout(timer);
-        try {
-          const response: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-          if (typeof response !== 'object' || response === null || !('ok' in response)) {
-            throw new Error(NOT_AN_ANSWER);
-          }
-          resolve(response);
-        } catch {
-          // Closed part way through, or never answered.
-          reject(new Error(NOT_AN_ANSWER));
-        }
-      });
-    });
+    return askHelper(this.#path, request, timeoutMs);
   }
 }
 
-const NOT_AN_ANSWER = 'The helper closed the connection without a proper answer';
+/** Sends a helper one line and resolves with its answer; rejects when it cannot be reached. */
+export function askHelper(path: string, request: object, timeoutMs: number): Promise<object> {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection(path);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const fail = (error: Error) => {
+      clearTimeout(timer);
+      socket.destroy();
+      reject(error);
+    };
+    const timer = setTimeout(() => fail(new Error('The helper did not answer')), timeoutMs);
+    socket.once('connect', () => socket.write(`${JSON.stringify(request)}\n`));
+    socket.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > MAX_RESPONSE_BYTES) fail(new Error('The helper’s answer is too large'));
+      else chunks.push(chunk);
+    });
+    socket.on('error', fail);
+    socket.on('close', () => {
+      clearTimeout(timer);
+      try {
+        const response: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (typeof response !== 'object' || response === null || !('ok' in response)) {
+          throw new Error(NOT_AN_ANSWER);
+        }
+        resolve(response);
+      } catch {
+        // Closed part way through, or never answered.
+        reject(new Error(NOT_AN_ANSWER));
+      }
+    });
+  });
+}
 
-const isError = (
+export const NOT_AN_ANSWER = 'The helper closed the connection without a proper answer';
+
+export const isError = (
   response: object,
 ): response is { ok: false; code: HelperErrorCode; error: string } =>
   (response as { ok: unknown }).ok !== true;

@@ -1,0 +1,81 @@
+# Optional: purge the Host's old temporary files from the Host page (ADR-0020). It adds a helper
+# that can delete in the Host's /tmp and /var/tmp and nowhere else. Without it the page only says
+# how to add it. Give this file last:
+#
+#   docker compose -f compose.yaml -f compose.temp-files.yaml up -d
+#   docker compose -f compose.yaml -f compose.socket-proxy.yaml -f compose.host-services.yaml \
+#     -f compose.temp-files.yaml up -d
+#
+# The helper takes two requests only: say what is there, and delete what nothing has used for 1, 7
+# or 30 days. It never takes a path to delete. Lookout gets its socket and nothing else: its own
+# view of the Host stays read-only. Needs Docker Compose 2.24 or later.
+services:
+  temp-files-helper:
+    # The same Image as Lookout, which must be 1.16 or later. Change both versions together.
+    image: ghcr.io/adrianeyre/lookout:1.16
+    container_name: lookout-temp-files
+    restart: unless-stopped
+    command: ['node', 'apps/server/dist/temp-files-helper.js']
+    # No network at all: Lookout reaches it through the socket in temp-files-socket.
+    network_mode: none
+    # Temporary files belong to every user, so it is root here, with only the two capabilities
+    # that deleting them takes. The group is Lookout's (65532), so Lookout may open its socket.
+    user: '0:65532'
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      # Into folders only their owner may open.
+      - DAC_OVERRIDE
+      # Other users' files, in folders with the sticky bit, as /tmp and /var/tmp are.
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    labels:
+      # Lookout refuses to stop, restart or remove the helper from its Containers page.
+      lookout.self: 'true'
+    environment:
+      LOOKOUT_TEMP_FILES_SOCKET: /run/lookout-temp-files/helper.sock
+    healthcheck:
+      test: ['CMD', 'node', 'apps/server/dist/temp-files-helper.js', '--check']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    volumes:
+      # The Host's two temporary folders and nothing else of the Host's. rslave: what the Host
+      # mounts inside them later is seen here as a mount, and so left alone.
+      - type: bind
+        source: /tmp
+        target: /host-temp/tmp
+        bind:
+          create_host_path: false
+          propagation: rslave
+      - type: bind
+        source: /var/tmp
+        target: /host-temp/var/tmp
+        bind:
+          create_host_path: false
+          propagation: rslave
+      - temp-files-socket:/run/lookout-temp-files
+
+  lookout:
+    # The first version with the Temporary files Widget. This wins over the other files' versions.
+    image: ghcr.io/adrianeyre/lookout:1.16
+    depends_on:
+      - temp-files-helper
+    environment:
+      LOOKOUT_TEMP_FILES_SOCKET: /run/lookout-temp-files/helper.sock
+    volumes:
+      - temp-files-socket:/run/lookout-temp-files
+
+volumes:
+  # The helper's socket lives here, in memory. Only root and group 65532 (Lookout) may enter it,
+  # so no other Host user reaches the socket.
+  temp-files-socket:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=0,gid=65532,mode=0750,size=64k

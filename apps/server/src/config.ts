@@ -84,6 +84,11 @@ export interface Config {
    * compose.host-services.yaml. Null: Host Services are listed but never changed.
    */
   hostServicesSocket: string | null;
+  /**
+   * LOOKOUT_TEMP_FILES_SOCKET: the temp files helper's Unix socket (ADR-0020), set by
+   * compose.temp-files.yaml. Null: the Host's temporary files are never read or purged.
+   */
+  tempFilesSocket: string | null;
 }
 
 /** An email-platform server and an API key for it. */
@@ -263,12 +268,15 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     problems,
   );
 
-  const hostServicesSocket = read('LOOKOUT_HOST_SERVICES_SOCKET') ?? null;
-  if (hostServicesSocket !== null && !hostServicesSocket.startsWith('/')) {
-    problems.push(
-      `LOOKOUT_HOST_SERVICES_SOCKET must be an absolute path (got "${hostServicesSocket}")`,
-    );
-  }
+  const socket = (name: string): string | null => {
+    const value = read(name) ?? null;
+    if (value !== null && !value.startsWith('/')) {
+      problems.push(`${name} must be an absolute path (got "${value}")`);
+    }
+    return value;
+  };
+  const hostServicesSocket = socket('LOOKOUT_HOST_SERVICES_SOCKET');
+  const tempFilesSocket = socket('LOOKOUT_TEMP_FILES_SOCKET');
 
   // Never echo secret values in error messages.
   const passwordHash = read('LOOKOUT_PASSWORD_HASH');
@@ -338,6 +346,7 @@ export function loadConfig(env: Env = process.env, options: LoadOptions = {}): C
     email,
     publicUrl,
     hostServicesSocket,
+    tempFilesSocket,
   };
 }
 

@@ -63,6 +63,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     email: null,
     publicUrl: null,
     hostServicesSocket: null,
+    tempFilesSocket: null,
     ...overrides,
   };
 }

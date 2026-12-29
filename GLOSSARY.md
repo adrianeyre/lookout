@@ -52,6 +52,14 @@ _Avoid_: Kill, command, control
 A Host Service that Lookout lists but never changes, because the Host, Docker or the operator's way back in depends on it.
 _Avoid_: System service, locked, critical
 
+**Temporary File**:
+A file or folder directly inside the Host's `/tmp` or `/var/tmp`, with everything in it.
+_Avoid_: Cache, junk, scratch
+
+**Purge**:
+To delete, for good, every Temporary File that nothing has used for the chosen number of days. Only Temporary Files are ever purged.
+_Avoid_: Clean, prune (that is Docker's, which Lookout never does), clear
+
 **Project Website**:
 The public static page that describes Lookout and how to install it. It is separate from the dashboard, which is never public.
 _Avoid_: Site (when ambiguous), landing page, docs site
