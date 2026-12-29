@@ -79,6 +79,9 @@ interface Gesture {
   /** How far the page had scrolled when the press began: scrolling mid-drag carries it along. */
   scrollStart: number;
   started: boolean;
+  /** The Grid pressed in, and the tallest it has been since, in pixels. */
+  grid: HTMLElement;
+  tallest: number;
 }
 
 interface Drag {
@@ -89,6 +92,11 @@ interface Drag {
   preview: WidgetLayout;
   /** The same layout as it will be kept: what dropping it saves. */
   saved: WidgetLayout;
+  /**
+   * The least height of the page's Grid while it lasts, in pixels. A page that got shorter would
+   * scroll under the pointer, which would count as dragging further up, and so on.
+   */
+  hold: number;
 }
 
 const describe = (title: string, cell: Cell) =>
@@ -190,7 +198,8 @@ export function WidgetGrid({
   });
   const hintId = useId();
   const shown = drag?.preview ?? layout;
-  // As drawn, each Widget also reaches down to the one under it, so the Grid has no holes.
+  // As drawn, each Widget not resized by hand also reaches down to the one under it, so the Grid
+  // has no holes.
   // A Widget beside one with nothing to show spreads into its cells.
   const drawn = filled(spreadIntoAbsent(shown, absent));
   const before = drag ? filled(spreadIntoAbsent(layout, absent)) : drawn;
@@ -200,6 +209,16 @@ export function WidgetGrid({
     ...layout,
     [id]: { ...layout[id]!, y: before[id]!.y },
   });
+
+  /** `id` made wider and taller by whole cells, from the row and the height it is drawn at. */
+  const resizedBy = (id: string, cols: number, rows: number): WidgetLayout => {
+    const from = fromDrawnRow(id);
+    const { w, h } = from[id]!;
+    if (rows === 0) return resizeWidget(from, id, w + cols, h);
+    const drawnHeight = before[id]!.h;
+    from[id] = { ...from[id]!, h: drawnHeight };
+    return resizeWidget(from, id, w + cols, drawnHeight + rows);
+  };
 
   // Each Widget's height as its content needs it, measured whenever the content changes size.
   const observer = useRef<ResizeObserver | null>(null);
@@ -331,6 +350,8 @@ export function WidgetGrid({
       last: { x: event.clientX, y: event.clientY },
       scrollStart: window.scrollY,
       started: false,
+      grid,
+      tallest: grid.clientHeight,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -358,10 +379,12 @@ export function WidgetGrid({
             start.x + cols,
             before[current.id]!.y + rows,
           )
-        : resizeWidget(layout, current.id, start.w + cols, start.h + rows);
+        : resizedBy(current.id, cols, rows);
     const saved = toKept(moved, current.kind === 'resize' ? current.id : null);
     const preview = fitToContent(withoutWidgets(saved, absent), needed);
-    setDrag({ id: current.id, kind: current.kind, offset, preview, saved });
+    current.tallest = Math.max(current.tallest, current.grid.clientHeight);
+    const hold = start.zone === 'main' ? current.tallest : 0;
+    setDrag({ id: current.id, kind: current.kind, offset, preview, saved, hold });
   };
 
   const track = (event: PointerEvent<HTMLElement>) => {
@@ -407,7 +430,7 @@ export function WidgetGrid({
     change(
       id,
       event.shiftKey
-        ? resizeWidget(layout, id, placement.w + dx, placement.h + grow)
+        ? resizedBy(id, dx, grow)
         : dy === 0
           ? moveWidget(fromDrawnRow(id), id, placement.x + dx, before[id]!.y)
           : moveWidget(layout, id, placement.x, placement.y + dy),
@@ -533,7 +556,11 @@ export function WidgetGrid({
           drag?.kind === 'move' && shown[drag.id]!.zone === zone ? shown[drag.id]! : null;
         const rows: CSSProperties =
           zone === 'main'
-            ? { gridAutoRows: `${GRID.rowHeight}px`, gap: `${GRID.gap}px` }
+            ? {
+                gridAutoRows: `${GRID.rowHeight}px`,
+                gap: `${GRID.gap}px`,
+                minBlockSize: drag?.hold,
+              }
             : { gridAutoRows: `${GRID.rowHeight + GRID.gap}px`, gap: 0 };
         return (
           <div

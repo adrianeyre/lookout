@@ -267,10 +267,10 @@ test('on a phone, the Widgets side menu opens in place, on screen', async ({ pag
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-for (const { docker, shrink } of [
-  { docker: 28, shrink: 0 },
+for (const { docker, byHand } of [
+  { docker: 28, byHand: false },
   // Shorter than what Temporary files shows, which is made shorter by hand to match.
-  { docker: 10, shrink: 40 },
+  { docker: 10, byHand: true },
 ]) {
   test(`Temporary files can be as tall as a ${docker}-row Docker disc beside it, under a taller Network`, async ({
     page,
@@ -281,20 +281,21 @@ for (const { docker, shrink } of [
         'host.network': { x: 8, y: 30, w: 4, h: 70, ...sized },
         'host.docker': { x: 4, y: 100, w: 8, h, ...sized },
       };
-      localStorage.setItem('lookout.grid.host', JSON.stringify({ version: 2, widgets }));
+      localStorage.setItem('lookout.grid.host', JSON.stringify({ version: 3, widgets }));
     }, docker);
     await page.reload();
     await expect(page.getByTestId('temp-purge')).toBeVisible();
     const place = (id: string) =>
       widget(page, id).evaluate((el: HTMLElement) => ({ top: el.offsetTop, h: el.offsetHeight }));
-    if (shrink > 0) {
+    if (byHand) {
       await page.getByRole('button', { name: 'Move Temporary files' }).focus();
-      for (let i = 0; i < shrink; i++) await page.keyboard.press('Shift+ArrowUp');
+      while ((await rows(page, 'host.temp')) > docker) await page.keyboard.press('Shift+ArrowUp');
     }
     await expect(async () => {
       expect(await place('host.temp')).toEqual(await place('host.docker'));
     }).toPass({ timeout: 5000 });
 
+    await page.waitForFunction(() => document.getAnimations().length === 0);
     // Dragged sideways, it lands on the row it is drawn on, under Network.
     await widget(page, 'host.temp').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await dragBar(page, 'host.temp', { x: 850, y: 0 });
@@ -303,3 +304,42 @@ for (const { docker, shrink } of [
     expect((await place('host.temp')).top).toBeGreaterThanOrEqual(network.top + network.h);
   });
 }
+
+test('Temporary files and Docker disc are the same height, whichever needs more', async ({
+  page,
+}) => {
+  // Network runs past Largest folders, and Docker disc needs fewer rows than Temporary files.
+  await page.evaluate(() => {
+    const network = { x: 8, y: 30, w: 4, h: 70, zone: 'main', hidden: false, sized: true };
+    const widgets = { 'host.network': network };
+    localStorage.setItem('lookout.grid.host', JSON.stringify({ version: 3, widgets }));
+  });
+  await page.reload();
+  await expect(page.getByTestId('temp-purge')).toBeVisible();
+  await expect(async () => {
+    expect((await cell(page, 'host.temp')).row).toBe((await cell(page, 'host.docker')).row);
+  }).toPass({ timeout: 5000 });
+});
+
+test('Temporary files is made shorter with the mouse, and stays so', async ({ page }) => {
+  await expect(page.getByTestId('temp-purge')).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  const start = await rows(page, 'host.temp');
+  const docker = await rows(page, 'host.docker');
+  expect(start).toBe(docker);
+
+  // One row is 20px: it follows the pointer from the height it is drawn at.
+  await dragCorner(page, 'host.temp', { x: 0, y: -100 });
+  expect(await rows(page, 'host.temp')).toBe(start - 5);
+
+  await page.reload();
+  await expect(page.getByTestId('temp-purge')).toBeVisible();
+  expect(await rows(page, 'host.temp')).toBe(start - 5);
+
+  // Taller than all beside it, then shorter: the page gets shorter under the pointer.
+  await dragCorner(page, 'host.temp', { x: 0, y: 400 });
+  const tall = await rows(page, 'host.temp');
+  expect(tall).toBeGreaterThan(docker + 10);
+  await dragCorner(page, 'host.temp', { x: 0, y: -100 });
+  expect(await rows(page, 'host.temp')).toBe(tall - 5);
+});

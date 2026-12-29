@@ -270,11 +270,36 @@ describe('no holes', () => {
     expectNoBlankRows(drawn);
   });
 
-  it('leaves a Widget that needs its rows where it is', () => {
-    const layout = resizeWidget(uneven(), 'host.temp', 4, 50);
+  it('makes Docker disc as tall as Temporary files when that needs more rows', () => {
+    const layout = uneven();
+    layout['host.temp'] = { ...layout['host.temp']!, h: 50 };
     const drawn = filled(layout);
-    expect(drawn['host.temp']!.y).toBe(layout['host.temp']!.y);
-    expect(drawn['host.temp']!.h).toBeGreaterThanOrEqual(50);
+    expect(drawn['host.temp']).toMatchObject({ y: layout['host.docker']!.y, h: 50 });
+    expect(drawn['host.docker']).toMatchObject({ y: layout['host.docker']!.y, h: 50 });
+    expectNoOverlaps(drawn);
+    expectNoBlankRows(drawn);
+  });
+
+  it('draws a Widget made shorter by hand that short, still level with the one beside it', () => {
+    const drawn = filled(resizeWidget(uneven(), 'host.temp', 4, 12));
+    expect(drawn['host.temp']).toMatchObject({ y: drawn['host.docker']!.y, h: 12 });
+    expect(drawn['host.docker']!.h).toBe(22);
+    expectNoOverlaps(drawn);
+  });
+
+  it('does not make a page longer to line up columns that share no Widget above', () => {
+    const cell = (x: number, y: number, w: number, h: number) => ({
+      ...{ x, y, w, h },
+      zone: 'main' as const,
+      hidden: false,
+    });
+    const layout: WidgetLayout = {
+      'host.overview': cell(0, 0, 6, 10),
+      'host.memory': cell(0, 10, 6, 40),
+      'host.cpu': cell(6, 0, 6, 30),
+      'host.disks': cell(6, 30, 6, 20),
+    };
+    expect(filled(layout)).toEqual(layout);
   });
 
   it('never leaves a hole to line a Widget up', () => {
@@ -310,6 +335,23 @@ describe('a layout kept by version 1', () => {
       h: 16,
       sized: true,
     });
+  });
+});
+
+describe('a layout kept by version 2', () => {
+  const kept = (version: number, h: number) => {
+    const widgets = defaultLayout('host');
+    widgets['host.temp'] = { ...widgets['host.temp']!, h, sized: true };
+    return parseLayout(JSON.stringify({ version, widgets }), 'host')['host.temp']!;
+  };
+
+  it('forgets a height given by hand that was never drawn', () => {
+    expect(kept(2, 6).sized).toBeUndefined();
+    expect(kept(3, 6)).toMatchObject({ h: 6, sized: true });
+  });
+
+  it('keeps one that was', () => {
+    expect(kept(2, 40)).toMatchObject({ h: 40, sized: true });
   });
 });
 

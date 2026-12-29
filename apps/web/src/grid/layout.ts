@@ -8,8 +8,9 @@
  * within a Zone: one dropped onto others pushes them down. A Zone never has a gap above a Widget:
  * after a move, a resize, a Widget hidden or pinned away, or its content changing, every Widget
  * rises as far as the Widgets above it let it, so no rows are left blank and no holes are left
- * under a short Widget. As drawn (`filled`), each also reaches down to whatever is under it, and
- * starts level with the Widget beside it where it can, so the Grid's edges line up. Pinned Widgets are full-width bands, stacked one above the other.
+ * under a short Widget. As drawn (`filled`), each also reaches down to whatever is under it, unless
+ * it was resized by hand, and starts level with the Widget beside it where it can, so the Grid's
+ * edges line up. Pinned Widgets are full-width bands, stacked one above the other.
  */
 
 export const GRID = { columns: 12, rowHeight: 8, gap: 12 } as const;
@@ -559,69 +560,84 @@ export function spreadIntoAbsent(layout: WidgetLayout, absent: readonly string[]
 
 /**
  * The layout as it is drawn: each shown Widget reaches down to the Widget under it, or to the
- * bottom of its Zone, so the Grid has no holes and its edges line up. One that would end level
- * with a Widget beside it, but starts higher only because its column is shorter, starts level
- * too: the Widget above it takes the spare rows, so the two are the same height. It is never
- * kept: a Widget's own height is still what its content, or its resize, gives it.
+ * bottom of its Zone, so the Grid has no holes and its edges line up. One resized by hand
+ * (`sized`) doesn't: it is drawn at the height it was given. One that starts higher than a Widget
+ * beside it only because its column is shorter starts level with it, and the Widget above takes
+ * the spare rows, so the two are the same height. It is never kept: a Widget's own height is
+ * still what its content, or its resize, gives it.
  */
 export function filled(layout: WidgetLayout): WidgetLayout {
   let own = layout;
-  let drawn = reachedDown(own);
-  // Each step only moves Widgets down, within the rows they already cover, so this ends.
-  for (let step = levelled(own, drawn); step; step = levelled(own, drawn)) ({ own, drawn } = step);
-  return drawn;
+  // Each step moves a Widget down to a row another one starts on, so this ends.
+  for (let next = levelled(own); next; next = levelled(own)) own = next;
+  return reachedDown(own);
 }
 
-/** The first Widget that can start level with one beside it moved to do so, or null. */
-function levelled(
-  own: WidgetLayout,
-  drawn: WidgetLayout,
-): { own: WidgetLayout; drawn: WidgetLayout } | null {
+const sharesColumns = (a: Cell, b: Cell) => a.x < b.x + b.w && b.x < a.x + a.w;
+
+/** The row `id` can reach down to: where the first Widget under it starts, or its Zone ends. */
+function floorOf(layout: WidgetLayout, id: string): number {
+  const cell = at(layout, id);
+  return Math.min(
+    zoneRows(layout, cell.zone),
+    ...widgetsIn(layout, cell.zone)
+      .map((other) => at(layout, other))
+      .filter((other) => other.y >= cell.y + cell.h && sharesColumns(other, cell))
+      .map((other) => other.y),
+  );
+}
+
+/** The layout with the first Widget that can start level with one beside it doing so, or null. */
+function levelled(own: WidgetLayout): WidgetLayout | null {
   const ids = widgetsIn(own, 'main');
-  const area = (layout: WidgetLayout) =>
-    ids.reduce((sum, id) => sum + at(layout, id).w * at(layout, id).h, 0);
+  const bottom = zoneRows(own, 'main');
   for (const id of ids) {
-    const cell = at(drawn, id);
-    const spare = cell.h - at(own, id).h;
+    const cell = at(own, id);
+    const floor = floorOf(own, id);
     for (const other of ids) {
-      const beside = at(drawn, other);
-      const down = beside.y - cell.y;
+      const beside = at(own, other);
       const touches = beside.x === cell.x + cell.w || cell.x === beside.x + beside.w;
-      if (!touches || down <= 0 || down > spare) continue;
-      if (beside.y + beside.h !== cell.y + cell.h) continue;
-      const moved = { ...own, [id]: { ...at(own, id), y: beside.y } };
-      const next = reachedDown(moved);
-      // Only where what is above can reach down to it: never making a hole.
-      if (area(next) >= area(drawn)) return { own: moved, drawn: next };
+      if (!touches || beside.y <= cell.y || floorOf(own, other) !== floor) continue;
+      if (beside.y + cell.h > floor) {
+        // It needs more rows than that leaves. At the foot of the page the two can both be made
+        // taller, but only for a pair under the same Widget, not for any two columns.
+        const paired = ids.some((above) => {
+          const over = at(own, above);
+          return over.y < cell.y && sharesColumns(over, cell) && sharesColumns(over, beside);
+        });
+        if (floor !== bottom || beside.sized || !paired) continue;
+      }
+      const next = { ...own, [id]: { ...cell, y: beside.y } };
+      // Only where what is above reaches down to it: never making a hole.
+      if (coveredAbove(reachedDown(next), id)) return next;
     }
   }
   return null;
 }
 
-/** Each shown Widget made to reach down to the one under it, or to the bottom of its Zone. */
+/** Whether Widgets cover the whole of the row just above `id`. */
+function coveredAbove(layout: WidgetLayout, id: string): boolean {
+  const cell = at(layout, id);
+  const row: Cell = { x: cell.x, y: cell.y - 1, w: cell.w, h: 1 };
+  const columns = widgetsIn(layout, cell.zone)
+    .map((other) => at(layout, other))
+    .filter((other) => overlaps(other, row))
+    .reduce((sum, o) => sum + Math.min(o.x + o.w, row.x + row.w) - Math.max(o.x, row.x), 0);
+  return columns === cell.w;
+}
+
+/**
+ * Each shown Widget made to reach down to the one under it, or to the bottom of its Zone, but for
+ * those resized by hand.
+ */
 function reachedDown(layout: WidgetLayout): WidgetLayout {
   let next = layout;
-  for (const zone of ZONES) {
-    const ids = widgetsIn(layout, zone);
-    const bottom = zoneRows(layout, zone);
-    for (const id of ids) {
-      const placement = at(layout, id);
-      const floor = Math.min(
-        bottom,
-        ...ids
-          .map((other) => at(layout, other))
-          .filter(
-            (other) =>
-              other.y >= placement.y + placement.h &&
-              other.x < placement.x + placement.w &&
-              placement.x < other.x + other.w,
-          )
-          .map((other) => other.y),
-      );
-      if (floor <= placement.y + placement.h) continue;
-      if (next === layout) next = { ...layout };
-      next[id] = { ...placement, h: floor - placement.y };
-    }
+  for (const id of ZONES.flatMap((zone) => widgetsIn(layout, zone))) {
+    const placement = at(layout, id);
+    const h = floorOf(layout, id) - placement.y;
+    if (placement.sized || h <= placement.h) continue;
+    if (next === layout) next = { ...layout };
+    next[id] = { ...placement, h };
   }
   return next;
 }
@@ -788,7 +804,7 @@ export function gridKey(page: GridPage): string {
 }
 
 export function serialiseLayout(layout: WidgetLayout): string {
-  return JSON.stringify({ version: 2, widgets: layout });
+  return JSON.stringify({ version: 3, widgets: layout });
 }
 
 /**
@@ -826,10 +842,25 @@ export function parseLayout(saved: string | null, page: GridPage): WidgetLayout 
     };
   }
   // Saved by hand or by an older version, it may overlap: settle each in order.
-  return compactRows(
+  const settled = compactRows(
     PAGE_WIDGETS[page].reduce(
       (settled, spec) => (at(settled, spec.id).hidden ? settled : settle(settled, spec.id)),
       layout,
     ),
   );
+  return version === 3 ? settled : withoutUnseenHeights(settled);
+}
+
+/**
+ * Before version 3 a Widget made shorter by hand was still drawn down to the one under it, so the
+ * height kept for it may be one nobody saw. Those are fitted to their content again, rather than
+ * suddenly drawn that short.
+ */
+function withoutUnseenHeights(layout: WidgetLayout): WidgetLayout {
+  const next = { ...layout };
+  for (const id of ZONES.flatMap((zone) => widgetsIn(layout, zone))) {
+    const { sized, ...placement } = at(layout, id);
+    if (sized && floorOf(layout, id) > placement.y + placement.h) next[id] = placement;
+  }
+  return next;
 }
