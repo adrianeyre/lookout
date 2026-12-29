@@ -8,8 +8,8 @@
  * within a Zone: one dropped onto others pushes them down. A Zone never has a gap above a Widget:
  * after a move, a resize, a Widget hidden or pinned away, or its content changing, every Widget
  * rises as far as the Widgets above it let it, so no rows are left blank and no holes are left
- * under a short Widget. As drawn (`filled`), each also reaches down to whatever is under it, so
- * the Grid's edges line up. Pinned Widgets are full-width bands, stacked one above the other.
+ * under a short Widget. As drawn (`filled`), each also reaches down to whatever is under it, and
+ * starts level with the Widget beside it where it can, so the Grid's edges line up. Pinned Widgets are full-width bands, stacked one above the other.
  */
 
 export const GRID = { columns: 12, rowHeight: 8, gap: 12 } as const;
@@ -559,10 +559,47 @@ export function spreadIntoAbsent(layout: WidgetLayout, absent: readonly string[]
 
 /**
  * The layout as it is drawn: each shown Widget reaches down to the Widget under it, or to the
- * bottom of its Zone, so the Grid has no holes and its edges line up. It is never kept: a
- * Widget's own height is still what its content, or its resize, gives it.
+ * bottom of its Zone, so the Grid has no holes and its edges line up. One that would end level
+ * with a Widget beside it, but starts higher only because its column is shorter, starts level
+ * too: the Widget above it takes the spare rows, so the two are the same height. It is never
+ * kept: a Widget's own height is still what its content, or its resize, gives it.
  */
 export function filled(layout: WidgetLayout): WidgetLayout {
+  let own = layout;
+  let drawn = reachedDown(own);
+  // Each step only moves Widgets down, within the rows they already cover, so this ends.
+  for (let step = levelled(own, drawn); step; step = levelled(own, drawn)) ({ own, drawn } = step);
+  return drawn;
+}
+
+/** The first Widget that can start level with one beside it moved to do so, or null. */
+function levelled(
+  own: WidgetLayout,
+  drawn: WidgetLayout,
+): { own: WidgetLayout; drawn: WidgetLayout } | null {
+  const ids = widgetsIn(own, 'main');
+  const area = (layout: WidgetLayout) =>
+    ids.reduce((sum, id) => sum + at(layout, id).w * at(layout, id).h, 0);
+  for (const id of ids) {
+    const cell = at(drawn, id);
+    const spare = cell.h - at(own, id).h;
+    for (const other of ids) {
+      const beside = at(drawn, other);
+      const down = beside.y - cell.y;
+      const touches = beside.x === cell.x + cell.w || cell.x === beside.x + beside.w;
+      if (!touches || down <= 0 || down > spare) continue;
+      if (beside.y + beside.h !== cell.y + cell.h) continue;
+      const moved = { ...own, [id]: { ...at(own, id), y: beside.y } };
+      const next = reachedDown(moved);
+      // Only where what is above can reach down to it: never making a hole.
+      if (area(next) >= area(drawn)) return { own: moved, drawn: next };
+    }
+  }
+  return null;
+}
+
+/** Each shown Widget made to reach down to the one under it, or to the bottom of its Zone. */
+function reachedDown(layout: WidgetLayout): WidgetLayout {
   let next = layout;
   for (const zone of ZONES) {
     const ids = widgetsIn(layout, zone);
