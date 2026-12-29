@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.16.2](https://github.com/adrianeyre/lookout/compare/v1.16.1...v1.16.2) (2026-12-29)
+
+### Bug Fixes
+
+* Temporary files matches Docker disc's height and can be made shorter ([8879387](https://github.com/adrianeyre/lookout/commit/88793871b4318a8b51e238e7de88e5b23b8b23e1))
+
 ## [1.16.1](https://github.com/adrianeyre/lookout/compare/v1.16.0...v1.16.1) (2026-12-29)
 
 ### Bug Fixes
