@@ -13,7 +13,7 @@
 services:
   host-services-helper:
     # The same Image as Lookout, which must be 1.14 or later. Change both versions together.
-    image: ghcr.io/adrianeyre/lookout:1.14
+    image: ghcr.io/adrianeyre/lookout:1.16
     container_name: lookout-host-services
     restart: unless-stopped
     command: ['node', 'apps/server/dist/host-services-helper.js']
@@ -57,7 +57,7 @@ services:
 
   lookout:
     # The first version with the Services page. This wins over the version in compose.yaml.
-    image: ghcr.io/adrianeyre/lookout:1.14
+    image: ghcr.io/adrianeyre/lookout:1.16
     depends_on:
       - host-services-helper
     environment:
